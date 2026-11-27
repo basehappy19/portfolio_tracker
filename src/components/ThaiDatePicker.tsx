@@ -45,6 +45,8 @@ export default function ThaiDatePicker({ selected, onChange, placeholderText = '
         placeholderText={placeholderText}
         wrapperClassName="w-full"
         popperPlacement="bottom-start"
+        portalId="datepicker-portal"
+        popperProps={{ strategy: 'fixed' }}
         customInput={<CustomInput id={id} selectedDate={selected} />}
         renderCustomHeader={({ date, decreaseMonth, increaseMonth }) => (
           <div className="dp-head">

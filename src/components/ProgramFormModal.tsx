@@ -69,6 +69,8 @@ const rsProps = {
   isClearable: true,
   formatCreateLabel: (v: string) => `ใช้ "${v}"`,
   noOptionsMessage: () => 'พิมพ์เพื่อเพิ่มใหม่',
+  menuPortalTarget: typeof document !== 'undefined' ? document.body : null,
+  menuPosition: 'fixed' as const,
 }
 
 function initialState(p: any | null) {
