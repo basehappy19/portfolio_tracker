@@ -11,6 +11,7 @@ import ThaiDatePicker from './ThaiDatePicker'
 
 interface ProgramFormModalProps {
   editingProgram: any | null
+  duplicatingProgram?: any | null
   onClose: () => void
   onSave: (data: any) => Promise<void>
 }
@@ -73,7 +74,7 @@ const rsProps = {
   menuPosition: 'fixed' as const,
 }
 
-function initialState(p: any | null) {
+function initialState(p: any | null, isDuplicate = false) {
   const base = {
     university: '', faculty: '', major: '', curriculum: '', round: '', status: 'รอประกาศเกณฑ์',
     openDate: null, closeDate: null, interviewEligibleDate: null, resultDate: null, interviewDate: null, confirmationDate: null,
@@ -83,28 +84,34 @@ function initialState(p: any | null) {
     applicationFee: '', feePaid: false, documents: [] as any[],
   }
   if (!p) return base
+  const parsedReqs = p.requirements ? (typeof p.requirements === 'string' ? JSON.parse(p.requirements) : p.requirements) : base.requirements
+  const resolvedStatus = isDuplicate
+    ? resolveAutoStatus({ status: 'รอประกาศเกณฑ์', openDate: p.openDate, closeDate: p.closeDate, interviewDate: p.interviewDate, resultDate: p.resultDate })
+    : (p.status || 'รอประกาศเกณฑ์')
   return {
     ...base,
     university: p.university || '', faculty: p.faculty || '', major: p.major || '', curriculum: p.curriculum || '', round: p.round || '',
-    status: p.status || 'รอประกาศเกณฑ์',
+    status: resolvedStatus,
     openDate: parseDateStr(p.openDate), closeDate: parseDateStr(p.closeDate), interviewEligibleDate: parseDateStr(p.interviewEligibleDate),
     resultDate: parseDateStr(p.resultDate), interviewDate: parseDateStr(p.interviewDate), confirmationDate: parseDateStr(p.confirmationDate),
     interviewFormat: p.interviewFormat || '', interviewPlace: p.interviewPlace || '',
     criteria: p.criteria || '', criteriaItems: parseCriteriaToItems(p.criteria || ''),
     link: p.link || '', admissionLink: p.admissionLink || '', logoUrl: p.logoUrl || '', note: p.note || '',
     tcasFolio: !!p.tcasFolio, submissionSystem: p.submissionSystem || '', customSystem: !!p.submissionSystem,
-    requirements: p.requirements ? (typeof p.requirements === 'string' ? JSON.parse(p.requirements) : p.requirements) : base.requirements,
-    applicationFee: p.applicationFee?.toString() || '', feePaid: !!p.feePaid,
-    documents: p.documents ? p.documents.map((d: any) => ({ ...d })) : [],
+    requirements: Array.isArray(parsedReqs) ? parsedReqs.map((r: any) => ({ ...r })) : base.requirements,
+    applicationFee: p.applicationFee?.toString() || '', feePaid: isDuplicate ? false : !!p.feePaid,
+    documents: p.documents ? p.documents.map((d: any) => (isDuplicate ? { text: d.text, done: false } : { ...d })) : [],
   }
 }
 
-export default function ProgramFormModal({ editingProgram, onClose, onSave }: ProgramFormModalProps) {
+export default function ProgramFormModal({ editingProgram, duplicatingProgram, onClose, onSave }: ProgramFormModalProps) {
+  const sourceProgram = editingProgram || duplicatingProgram || null
+  const isDuplicate = !editingProgram && !!duplicatingProgram
   const [step, setStep] = useState(1)
   const [saving, setSaving] = useState(false)
   const [suggestions, setSuggestions] = useState({ universities: [] as string[], faculties: [] as string[], majors: [] as string[], curriculums: [] as string[] })
-  const [formData, setFormData] = useState<any>(() => initialState(editingProgram))
-  const [initialJson] = useState(() => JSON.stringify(initialState(editingProgram)))
+  const [formData, setFormData] = useState<any>(() => initialState(sourceProgram, isDuplicate))
+  const [initialJson] = useState(() => JSON.stringify(initialState(sourceProgram, isDuplicate)))
   const bodyRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { getSuggestions().then(setSuggestions).catch(() => {}) }, [])
@@ -195,8 +202,9 @@ export default function ProgramFormModal({ editingProgram, onClose, onSave }: Pr
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="form-title">
         <div className="dialog-head">
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 id="form-title">{isEdit ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h2>
+            <h2 id="form-title">{isEdit ? 'แก้ไขรายการ' : isDuplicate ? 'ทำสำเนารายการ' : 'เพิ่มรายการใหม่'}</h2>
             {isEdit && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{formData.university}{formData.major ? ` / ${formData.major}` : ''}</div>}
+            {isDuplicate && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>คัดลอกจาก {duplicatingProgram.university}{duplicatingProgram.major ? ` / ${duplicatingProgram.major}` : ''} — แก้ไขข้อมูลแล้วบันทึกได้เลย</div>}
           </div>
           <button className="btn btn-ghost btn-icon" onClick={tryClose} aria-label="ปิด"><X size={20} /></button>
         </div>
@@ -423,11 +431,11 @@ export default function ProgramFormModal({ editingProgram, onClose, onSave }: Pr
           </button>
           <div style={{ flex: 1 }} />
           {step < 3 && (
-            <button type="button" className={`btn ${isEdit ? '' : 'btn-primary'}`} onClick={() => goStep(step + 1)}>ถัดไป</button>
+            <button type="button" className={`btn ${isEdit || isDuplicate ? '' : 'btn-primary'}`} onClick={() => goStep(step + 1)}>ถัดไป</button>
           )}
-          {(isEdit || step === 3) && (
+          {(isEdit || isDuplicate || step === 3) && (
             <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
-              {saving ? 'กำลังบันทึก…' : isEdit ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ'}
+              {saving ? 'กำลังบันทึก…' : isEdit ? 'บันทึกการแก้ไข' : isDuplicate ? 'บันทึกเป็นรายการใหม่' : 'เพิ่มรายการ'}
             </button>
           )}
         </div>

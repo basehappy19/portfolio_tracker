@@ -101,12 +101,14 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
   /* ---------- UI state ---------- */
   const [formOpen, setFormOpen] = useState(false)
   const [editingProgram, setEditingProgram] = useState<any>(null)
+  const [duplicatingProgram, setDuplicatingProgram] = useState<any>(null)
   const [confirmDelete, setConfirmDelete] = useState<any>(null)
   const [showCompleted, setShowCompleted] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [flashId, setFlashId] = useState<string | null>(null)
 
-  const openForm = useCallback((p: any = null) => { setEditingProgram(p); setFormOpen(true) }, [])
+  const openForm = useCallback((p: any = null) => { setEditingProgram(p); setDuplicatingProgram(null); setFormOpen(true) }, [])
+  const openDuplicate = useCallback((p: any) => { setEditingProgram(null); setDuplicatingProgram(p); setFormOpen(true) }, [])
 
   /* keyboard shortcuts: "/" ค้นหา, "n" เพิ่มรายการ */
   useEffect(() => {
@@ -280,10 +282,11 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
         const created = await createProgram(data)
         setPrograms(prev => [...prev, created].map(p =>
           created.university && p.university === created.university && created.logoUrl ? { ...p, logoUrl: created.logoUrl } : p))
-        toast.success('เพิ่มรายการแล้ว', { id: loading })
+        toast.success(duplicatingProgram ? 'ทำสำเนารายการแล้ว' : 'เพิ่มรายการแล้ว', { id: loading })
         setTimeout(() => jumpTo(created.id), 100)
       }
       setFormOpen(false)
+      setDuplicatingProgram(null)
     } catch (e) {
       console.error(e)
       toast.error('บันทึกไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองใหม่', { id: loading })
@@ -307,6 +310,7 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
       onToggleExpand={toggleExpand}
       onStar={handleStar}
       onEdit={openForm}
+      onDuplicate={openDuplicate}
       onDelete={setConfirmDelete}
       onStatus={handleStatus}
       onFeePaid={handleFeePaid}
@@ -473,7 +477,7 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
       </nav>
       {!readOnly && <button className="fab" onClick={() => openForm()} aria-label="เพิ่มรายการ"><Plus size={24} strokeWidth={2.5} /></button>}
 
-      {formOpen && <ProgramFormModal editingProgram={editingProgram} onClose={() => setFormOpen(false)} onSave={handleSave} />}
+      {formOpen && <ProgramFormModal editingProgram={editingProgram} duplicatingProgram={duplicatingProgram} onClose={() => { setFormOpen(false); setDuplicatingProgram(null) }} onSave={handleSave} />}
 
       {confirmDelete && (
         <ConfirmDialog

@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, Edit2, ExternalLink, Building2, MoreHorizontal, Star, Trash2, Wallet, Globe, MapPin } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, Copy, Edit2, ExternalLink, Building2, MoreHorizontal, Star, Trash2, Wallet, Globe, MapPin } from 'lucide-react'
 import { STATUS_META, STATUS_ORDER, INTERVIEW_FORMAT_LABEL } from '@/lib/constants'
 import { checkStatusDisabled, formatDate, isFullDate } from '@/lib/utils'
 import { getAdmissionUrl, getUniColor } from '@/lib/university'
@@ -100,13 +100,14 @@ type Props = {
   onToggleExpand: (id: string) => void
   onStar: (id: string) => void
   onEdit: (p: any) => void
+  onDuplicate: (p: any) => void
   onDelete: (p: any) => void
   onStatus: (id: string, s: string) => void
   onFeePaid: (id: string, paid: boolean) => void
   onToggleDoc: (programId: string, docId: string, done: boolean) => void
 }
 
-function ProgramCard({ p, readOnly, alert, expanded, flash, onToggleExpand, onStar, onEdit, onDelete, onStatus, onFeePaid, onToggleDoc }: Props) {
+function ProgramCard({ p, readOnly, alert, expanded, flash, onToggleExpand, onStar, onEdit, onDuplicate, onDelete, onStatus, onFeePaid, onToggleDoc }: Props) {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
   const [actionMenuOpen, setActionMenuOpen] = useState(false)
   const hasOpenMenu = statusMenuOpen || actionMenuOpen
@@ -170,6 +171,7 @@ function ProgramCard({ p, readOnly, alert, expanded, flash, onToggleExpand, onSt
                 {close => (
                   <>
                     <button className="menu-item" onClick={() => { close(); onEdit(p) }}><Edit2 size={15} /> แก้ไขข้อมูล</button>
+                    <button className="menu-item" onClick={() => { close(); onDuplicate(p) }}><Copy size={15} /> ทำสำเนารายการ</button>
                     <a className="menu-item" href={p.admissionLink || getAdmissionUrl(p.university)} target="_blank" rel="noopener noreferrer" onClick={close} style={{ textDecoration: 'none' }}><Building2 size={15} /> เปิดระบบรับสมัคร</a>
                     {p.link && /^https?:/.test(p.link) && <a className="menu-item" href={p.link} target="_blank" rel="noopener noreferrer" onClick={close} style={{ textDecoration: 'none' }}><ExternalLink size={15} /> เปิดประกาศฉบับเต็ม</a>}
                     <div className="menu-sep" />
