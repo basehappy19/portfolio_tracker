@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { buildAgenda, APPLIED_STATUSES, INTERVIEWED_STATUSES } from '@/lib/insights'
+import { buildAgenda, APPLIED_STATUSES, INTERVIEWED_STATUSES, PENDING_RESULT_STATUSES } from '@/lib/insights'
 import { formatDate, todayISO } from '@/lib/utils'
 
 const TAG_STYLE: Record<string, React.CSSProperties> = {
@@ -18,11 +18,13 @@ export default function Overview({ programs, onJump }: { programs: any[]; onJump
   const total = programs.length
   const applied = programs.filter(p => APPLIED_STATUSES.includes(p.status)).length
   const interviewed = programs.filter(p => INTERVIEWED_STATUSES.includes(p.status)).length
+  const waitingResult = programs.filter(p => PENDING_RESULT_STATUSES.includes(p.status)).length
   const selected = programs.filter(p => p.status === 'ผ่านการคัดเลือก' || p.status === 'สละสิทธิ์').length
   const pipeline = [
     { k: 'all', label: 'ติดตามอยู่', n: total },
     { k: 'applied', label: 'ยื่นสมัครแล้ว', n: applied },
     { k: 'interview', label: 'ได้สัมภาษณ์', n: interviewed },
+    { k: 'waiting', label: 'รอประกาศผล', n: waitingResult },
     { k: 'selected', label: 'ผ่านการคัดเลือก', n: selected },
   ]
 

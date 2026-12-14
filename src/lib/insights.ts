@@ -4,6 +4,7 @@ import { computeUrgency, daysUntil, formatDate, isFullDate, isMonthYear, todayIS
 export const TERMINAL_STATUSES = ['ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก', 'ไม่ไปสัมภาษณ์', 'สละสิทธิ์']
 export const APPLIED_STATUSES = ['ยื่นสมัครแล้ว', 'ติดสัมภาษณ์', 'รอประกาศผล', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก', 'ไม่ไปสัมภาษณ์', 'สละสิทธิ์']
 export const INTERVIEWED_STATUSES = ['ติดสัมภาษณ์', 'รอประกาศผล', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก', 'สละสิทธิ์']
+export const PENDING_RESULT_STATUSES = ['ยื่นสมัครแล้ว', 'ติดสัมภาษณ์', 'รอประกาศผล']
 const NOT_APPLIED = ['รอประกาศเกณฑ์', 'ยังไม่เปิดรับสมัคร', 'รอยื่นสมัคร']
 
 export const STATUS_DOT: Record<string, string> = {
