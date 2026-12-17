@@ -898,48 +898,48 @@ html, body { overflow-x: hidden; }
   background-repeat: repeat;
 }
 .sum-card-head {
-  position: relative; z-index: 10; padding: 20px 20px 14px;
-  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: nowrap;
+  position: relative; z-index: 10; padding: 14px 16px 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: nowrap;
 }
-.sum-brand-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.sum-brand-logo { width: 34px; height: 42px; object-fit: contain; flex-shrink: 0; display: block; }
-.sum-title { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -.015em; color: var(--sc-text); line-height: 1.25; }
+.sum-brand-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sum-brand-logo { width: 30px; height: 38px; object-fit: contain; flex-shrink: 0; display: block; }
+.sum-title { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 800; letter-spacing: -.015em; color: var(--sc-text); line-height: 1.2; }
 .sum-stats { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
 .sum-stat { text-align: right; }
-.sum-stat-label { font-size: 12.5px; font-weight: 600; color: var(--sc-sub); white-space: nowrap; }
-.sum-stat-num { font-family: var(--font-display); font-size: 32px; font-weight: 900; line-height: 1.05; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.sum-stat-label { font-size: 12px; font-weight: 600; color: var(--sc-sub); white-space: nowrap; }
+.sum-stat-num { font-family: var(--font-display); font-size: 28px; font-weight: 900; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .sum-stat-num[data-tone="blue"] { color: var(--sc-blue); }
 .sum-stat-num[data-tone="green"] { color: var(--sc-green); }
-.sum-stat-div { width: 1px; height: 36px; background: var(--sc-border); }
+.sum-stat-div { width: 1px; height: 32px; background: var(--sc-border); }
 
-.sum-table-outer { position: relative; z-index: 10; padding: 0 20px 20px; }
-.sum-table-outer[data-continuation="true"] { padding-top: 20px; }
-.sum-table-frame { border-radius: 12px; overflow: hidden; border: 1px solid var(--sc-border); }
+.sum-table-outer { position: relative; z-index: 10; padding: 0 16px 14px; }
+.sum-table-outer[data-continuation="true"] { padding-top: 14px; }
+.sum-table-frame { border-radius: 10px; overflow: hidden; border: 1px solid var(--sc-border); }
 .sum-table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed; }
 .sum-table thead tr { background: var(--sc-head-bg); color: var(--sc-head-text); }
-.sum-table thead th { padding: 12px 10px; font-size: 13.5px; font-weight: 700; letter-spacing: .01em; }
-.sum-table .col-uni { width: 162px; text-align: center; }
+.sum-table thead th { padding: 8px 10px; font-size: 13px; font-weight: 700; letter-spacing: .01em; }
+.sum-table .col-uni { width: 160px; text-align: center; }
 .sum-table .col-info { width: auto; }
-.sum-table .col-status { width: 146px; text-align: center; }
+.sum-table .col-status { width: 144px; text-align: center; }
 .sum-table tbody tr { border-bottom: 1px solid var(--sc-row-border); background: var(--sc-bg); }
 .sum-table tbody tr:nth-child(even) { background: var(--sc-row-alt); }
 .sum-table tbody tr:last-child { border-bottom: 0; }
-.sum-table td { padding: 13px 10px; vertical-align: middle; }
+.sum-table td { padding: 7px 8px; vertical-align: middle; }
 
 .cell-uni { text-align: center; }
-.sum-uni-stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.sum-uni-name { font-size: 13.5px; font-weight: 700; line-height: 1.3; color: var(--sc-text); word-break: keep-all; }
-.sum-uni-campus { font-size: 12.5px; font-weight: 600; color: var(--sc-sub); white-space: nowrap; margin-top: 1px; }
+.sum-uni-stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.sum-uni-name { font-size: 12.5px; font-weight: 700; line-height: 1.22; color: var(--sc-text); word-break: keep-all; }
+.sum-uni-campus { font-size: 11.5px; font-weight: 600; color: var(--sc-sub); white-space: nowrap; margin-top: 1px; }
 
-.cell-info { padding-left: 14px !important; padding-right: 12px !important; }
-.sum-round-line { font-size: 14.5px; font-weight: 700; color: var(--sc-round); line-height: 1.35; }
-.sum-faculty-line { font-size: 15px; font-weight: 600; color: var(--sc-sub); line-height: 1.35; margin-top: 2px; }
-.sum-major-line { font-size: 16.5px; font-weight: 700; color: var(--sc-text); line-height: 1.35; margin-top: 3px; }
-.sum-project { font-size: 13.5px; color: var(--sc-sub); margin-top: 3px; line-height: 1.35; }
+.cell-info { padding-left: 12px !important; padding-right: 10px !important; }
+.sum-round-line { font-size: 13.5px; font-weight: 700; color: var(--sc-round); line-height: 1.25; }
+.sum-faculty-line { font-size: 14px; font-weight: 600; color: var(--sc-sub); line-height: 1.25; margin-top: 1px; }
+.sum-major-line { font-size: 15.5px; font-weight: 700; color: var(--sc-text); line-height: 1.25; margin-top: 1px; }
+.sum-project { font-size: 12.5px; color: var(--sc-sub); margin-top: 1px; line-height: 1.25; }
 
-.cell-status { text-align: center; padding-left: 6px !important; padding-right: 6px !important; }
+.cell-status { text-align: center; padding-left: 4px !important; padding-right: 4px !important; }
 .sum-status-text {
-  display: inline-block; font-size: 18px; font-weight: 800; line-height: 1.3;
+  display: inline-block; font-size: 17px; font-weight: 800; line-height: 1.25;
   white-space: nowrap; letter-spacing: -.015em;
 }
 .sum-status-text[data-tone="green"] { color: var(--sc-green); }

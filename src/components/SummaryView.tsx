@@ -129,7 +129,7 @@ function getAnnouncementSortKey(p: any): string {
   )
 }
 
-function SummaryUniLogo({ university, logoUrl, size = 60 }: { university: string; logoUrl?: string | null; size?: number }) {
+function SummaryUniLogo({ university, logoUrl, size = 44 }: { university: string; logoUrl?: string | null; size?: number }) {
   const [imgError, setImgError] = useState(false)
   const localLogo = getLocalLogo(university)
   const domain = getUniDomain(university)
@@ -137,8 +137,9 @@ function SummaryUniLogo({ university, logoUrl, size = 60 }: { university: string
   const abbr = getUniAbbr(university)
 
   const rawSrc = logoUrl || localLogo || (domain ? `https://www.google.com/s2/favicons?sz=128&domain=${domain}` : null)
+  const proxyKey = encodeURIComponent(domain || abbr || 'uni')
   const src = rawSrc && /^https?:\/\//i.test(rawSrc)
-    ? `/api/logo-proxy?url=${encodeURIComponent(rawSrc)}`
+    ? `/api/logo-proxy/${proxyKey}?url=${encodeURIComponent(rawSrc)}`
     : rawSrc
 
   const radius = Math.round(size * 0.24)
@@ -217,7 +218,7 @@ function renderRowCells(p: any, meta: RowStatus) {
     <>
       <td className="cell-uni">
         <div className="sum-uni-stack">
-          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={58} />
+          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={44} />
           <div className="sum-uni-name">
             <div>{uniParts.main}</div>
             {uniParts.campus && <div className="sum-uni-campus">{uniParts.campus}</div>}
@@ -341,13 +342,13 @@ export default function SummaryView({ programs }: { programs: any[] }) {
       setPageBreaks([])
       return
     }
-    const headH = measureHeadRef.current?.offsetHeight ?? 100
-    const theadH = measureTheadRef.current?.offsetHeight ?? 46
+    const headH = measureHeadRef.current?.offsetHeight ?? 76
+    const theadH = measureTheadRef.current?.offsetHeight ?? 36
     const trNodes = measureTbodyRef.current ? Array.from(measureTbodyRef.current.children) : []
 
-    const bottomPad = 28
-    const topPadContinuation = 28
-    const safetyGap = 6
+    const bottomPad = 16
+    const topPadContinuation = 16
+    const safetyGap = 4
 
     const firstPageCap = A4_HEIGHT - headH - theadH - bottomPad - safetyGap
     const nextPageCap = A4_HEIGHT - topPadContinuation - theadH - bottomPad - safetyGap
@@ -358,7 +359,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     let cap = firstPageCap
 
     for (let i = 0; i < rows.length; i++) {
-      const h = (trNodes[i] as HTMLElement | undefined)?.offsetHeight || 128
+      const h = (trNodes[i] as HTMLElement | undefined)?.offsetHeight || 92
       if (current.length > 0 && used + h > cap) {
         chunks.push(current)
         current = [i]
@@ -427,6 +428,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         if (!el) continue
         const dataUrl = await toPng(el, {
           cacheBust: true,
+          includeQueryParams: true,
           pixelRatio: 2,
           width: A4_WIDTH,
           height: A4_HEIGHT,
@@ -466,6 +468,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         if (!el) continue
         const dataUrl = await toPng(el, {
           cacheBust: true,
+          includeQueryParams: true,
           pixelRatio: 2,
           width: A4_WIDTH,
           height: A4_HEIGHT,
