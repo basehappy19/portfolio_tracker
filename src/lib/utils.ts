@@ -163,7 +163,7 @@ export function checkStatusDisabled(targetStatus: string, currentStatus: string,
   if (targetStatus === 'ไม่ผ่านการคัดเลือก') {
     if (isBefore(closeD)) return true;
   }
-  if (targetStatus === 'ไม่ไปสัมภาษณ์') {
+  if (targetStatus === 'สละสิทธิ์สัมภาษณ์') {
     if (currentStatus === 'รอประกาศเกณฑ์' || currentStatus === 'ยังไม่เปิดรับสมัคร' || currentStatus === 'รอยื่นสมัคร') return true;
     if (currentStatus !== 'ติดสัมภาษณ์') {
       if (intEligibleD) {
@@ -179,7 +179,7 @@ export function checkStatusDisabled(targetStatus: string, currentStatus: string,
   if (currentStatus === 'ติดสัมภาษณ์' && (targetStatus === 'ยังไม่เปิดรับสมัคร' || targetStatus === 'รอยื่นสมัคร' || targetStatus === 'ยื่นสมัครแล้ว')) return true;
   if (currentStatus === 'รอประกาศผล' && (targetStatus === 'ยังไม่เปิดรับสมัคร' || targetStatus === 'รอยื่นสมัคร' || targetStatus === 'ยื่นสมัครแล้ว' || targetStatus === 'ติดสัมภาษณ์')) return true;
   if (currentStatus === 'ผ่านการคัดเลือก' && (targetStatus === 'ยังไม่เปิดรับสมัคร' || targetStatus === 'รอยื่นสมัคร' || targetStatus === 'ยื่นสมัครแล้ว' || targetStatus === 'ติดสัมภาษณ์' || targetStatus === 'รอประกาศผล')) return true;
-  if (currentStatus === 'ไม่ไปสัมภาษณ์' && (targetStatus === 'ยังไม่เปิดรับสมัคร' || targetStatus === 'รอยื่นสมัคร' || targetStatus === 'ยื่นสมัครแล้ว' || targetStatus === 'ติดสัมภาษณ์' || targetStatus === 'รอประกาศผล')) return true;
+  if (currentStatus === 'สละสิทธิ์สัมภาษณ์' && (targetStatus === 'ยังไม่เปิดรับสมัคร' || targetStatus === 'รอยื่นสมัคร' || targetStatus === 'ยื่นสมัครแล้ว' || targetStatus === 'ติดสัมภาษณ์' || targetStatus === 'รอประกาศผล')) return true;
 
   return false;
 }

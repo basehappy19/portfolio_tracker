@@ -56,67 +56,79 @@ function splitUniversityCampus(raw?: string | null): { main: string; campus: str
   return { main: s, campus: '' }
 }
 
-function resolveSummaryStatus(status: string, failedAfterInterview: boolean): RowStatus {
-  switch (status) {
-    case 'ผ่านการคัดเลือก':
-      return {
-        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { kind: 'check', text: 'ผ่านการคัดเลือก', tone: 'green' },
-        isEligible: true,
-        isPassed: true,
-      }
-    case 'สละสิทธิ์':
-      return {
-        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { kind: 'undo', text: 'สละสิทธิ์', tone: 'purple' },
-        isEligible: true,
-        isPassed: true,
-      }
-    case 'ไม่ไปสัมภาษณ์':
-      return {
-        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { kind: 'minus', text: 'ไม่ไปสัมภาษณ์', tone: 'slate' },
-        isEligible: true,
-        isPassed: false,
-      }
-    case 'รอประกาศผล':
-    case 'ติดสัมภาษณ์':
-      return {
-        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { kind: 'clock', text: 'รอประกาศผล', tone: 'amber' },
-        isEligible: true,
-        isPassed: false,
-      }
-    case 'ไม่ผ่านการคัดเลือก':
-      if (failedAfterInterview) {
+function resolveSummaryStatus(status: string, failedAfterInterview: boolean, university?: string | null): RowStatus {
+  const noInterviewUni = Boolean(university && university.includes('วลัยลักษณ์'))
+  const base = ((): RowStatus => {
+    switch (status) {
+      case 'ผ่านการคัดเลือก':
         return {
           eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-          result: { kind: 'cross', text: 'ไม่ผ่านสัมภาษณ์', tone: 'red' },
+          result: { kind: 'check', text: 'ผ่านการคัดเลือก', tone: 'green' },
+          isEligible: true,
+          isPassed: true,
+        }
+      case 'สละสิทธิ์':
+        return {
+          eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+          result: { kind: 'undo', text: 'สละสิทธิ์', tone: 'purple' },
+          isEligible: true,
+          isPassed: true,
+        }
+      case 'สละสิทธิ์สัมภาษณ์':
+        return {
+          eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+          result: { kind: 'minus', text: 'สละสิทธิ์สัมภาษณ์', tone: 'slate' },
           isEligible: true,
           isPassed: false,
         }
-      }
-      return {
-        eligible: { kind: 'cross', text: 'ไม่มีสิทธิ์สัมภาษณ์', tone: 'red' },
-        result: { kind: 'none', text: '—', tone: 'faint' },
-        isEligible: false,
-        isPassed: false,
-      }
-    case 'ยื่นสมัครแล้ว':
-      return {
-        eligible: { kind: 'dots', text: 'รอประกาศรายชื่อ', tone: 'blue' },
-        result: { kind: 'none', text: '—', tone: 'faint' },
-        isEligible: false,
-        isPassed: false,
-      }
-    default:
-      return {
-        eligible: { kind: 'minus', text: 'ยังไม่ยื่น', tone: 'slate' },
-        result: { kind: 'none', text: '—', tone: 'faint' },
-        isEligible: false,
-        isPassed: false,
-      }
+      case 'รอประกาศผล':
+      case 'ติดสัมภาษณ์':
+        return {
+          eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+          result: { kind: 'clock', text: 'รอประกาศผล', tone: 'amber' },
+          isEligible: true,
+          isPassed: false,
+        }
+      case 'ไม่ผ่านการคัดเลือก':
+        if (failedAfterInterview) {
+          return {
+            eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+            result: { kind: 'cross', text: 'ไม่ผ่านสัมภาษณ์', tone: 'red' },
+            isEligible: true,
+            isPassed: false,
+          }
+        }
+        return {
+          eligible: { kind: 'cross', text: 'ไม่มีสิทธิ์สัมภาษณ์', tone: 'red' },
+          result: { kind: 'none', text: '—', tone: 'faint' },
+          isEligible: false,
+          isPassed: false,
+        }
+      case 'ยื่นสมัครแล้ว':
+        return {
+          eligible: { kind: 'dots', text: 'รอประกาศรายชื่อ', tone: 'blue' },
+          result: { kind: 'none', text: '—', tone: 'faint' },
+          isEligible: false,
+          isPassed: false,
+        }
+      default:
+        return {
+          eligible: { kind: 'minus', text: 'ยังไม่ยื่น', tone: 'slate' },
+          result: { kind: 'none', text: '—', tone: 'faint' },
+          isEligible: false,
+          isPassed: false,
+        }
+    }
+  })()
+
+  if (noInterviewUni) {
+    return {
+      ...base,
+      eligible: { kind: 'minus', text: 'ไม่มีสอบสัมภาษณ์', tone: 'slate' },
+      isEligible: false,
+    }
   }
+  return base
 }
 
 function StatusIconSvg({ kind }: { kind: IconKind }) {
@@ -391,7 +403,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     () =>
       visiblePrograms.map(p => ({
         program: p,
-        meta: resolveSummaryStatus(p.status, failedAfterInterviewIds.has(p.id)),
+        meta: resolveSummaryStatus(p.status, failedAfterInterviewIds.has(p.id), p.university),
       })),
     [visiblePrograms, failedAfterInterviewIds]
   )
