@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import toast from 'react-hot-toast'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, FileDown, GripVertical, ImageDown, Moon, RotateCcw, SlidersHorizontal, Sun } from 'lucide-react'
@@ -31,6 +31,7 @@ type SummaryRow = {
 // A4 Portrait at 96dpi (210mm x 297mm)
 const A4_WIDTH = 794
 const A4_HEIGHT = 1123
+const ROWS_PER_PAGE = 5
 
 function formatFaculty(raw?: string | null): string {
   const s = (raw || '').trim()
@@ -134,28 +135,28 @@ function resolveSummaryStatus(status: string, failedAfterInterview: boolean, uni
 function StatusIconSvg({ kind }: { kind: IconKind }) {
   if (kind === 'check') {
     return (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M5.5 14.5L11.2 20.2L22.5 8.5" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     )
   }
   if (kind === 'cross') {
     return (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M7.5 7.5L20.5 20.5M20.5 7.5L7.5 20.5" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
       </svg>
     )
   }
   if (kind === 'minus') {
     return (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M6.5 14H21.5" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
       </svg>
     )
   }
   if (kind === 'clock') {
     return (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <circle cx="14" cy="14" r="9.5" stroke="currentColor" strokeWidth="2.9" />
         <path d="M14 9V14.5L17.8 16.8" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -163,7 +164,7 @@ function StatusIconSvg({ kind }: { kind: IconKind }) {
   }
   if (kind === 'dots') {
     return (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <circle cx="7" cy="14" r="2.6" fill="currentColor" />
         <circle cx="14" cy="14" r="2.6" fill="currentColor" />
         <circle cx="21" cy="14" r="2.6" fill="currentColor" />
@@ -172,7 +173,7 @@ function StatusIconSvg({ kind }: { kind: IconKind }) {
   }
   if (kind === 'undo') {
     return (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M9.5 10.5L5.5 14.5L9.5 18.5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M6 14.5H17C19.8 14.5 22 16.7 22 19.5V20" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
       </svg>
@@ -299,7 +300,7 @@ function renderRowCells(p: any, meta: RowStatus) {
     <>
       <td className="cell-uni">
         <div className="sum-uni-stack">
-          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={44} />
+          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={74} />
           <div className="sum-uni-name">
             <div>{uniParts.main}</div>
             {uniParts.campus && <div className="sum-uni-campus">{uniParts.campus}</div>}
@@ -323,9 +324,6 @@ function renderRowCells(p: any, meta: RowStatus) {
 
 export default function SummaryView({ programs }: { programs: any[] }) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([])
-  const measureHeadRef = useRef<HTMLDivElement>(null)
-  const measureTheadRef = useRef<HTMLTableSectionElement>(null)
-  const measureTbodyRef = useRef<HTMLTableSectionElement>(null)
 
   const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null)
   const [pngTheme, setPngTheme] = useState<'light' | 'dark'>('light')
@@ -340,7 +338,6 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   const [failedAfterInterviewIds, setFailedAfterInterviewIds] = useState<Set<string>>(new Set())
   const [customOrder, setCustomOrder] = useState<string[] | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
-  const [pageBreaks, setPageBreaks] = useState<number[][]>([])
 
   useEffect(() => {
     try {
@@ -412,51 +409,14 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     return { total, eligible, passed }
   }, [rows])
 
-  // คำนวณแบ่งหน้า A4 อัตโนมัติจากความสูงจริงของแต่ละแถว เพื่อไม่ให้แถวถูกตัดครึ่งหน้า
-  useLayoutEffect(() => {
-    if (rows.length === 0) {
-      setPageBreaks([])
-      return
-    }
-    const headH = measureHeadRef.current?.offsetHeight ?? 76
-    const theadH = measureTheadRef.current?.offsetHeight ?? 36
-    const trNodes = measureTbodyRef.current ? Array.from(measureTbodyRef.current.children) : []
-
-    const bottomPad = 16
-    const topPadContinuation = 16
-    const safetyGap = 4
-
-    const firstPageCap = A4_HEIGHT - headH - theadH - bottomPad - safetyGap
-    const nextPageCap = A4_HEIGHT - topPadContinuation - theadH - bottomPad - safetyGap
-
-    const chunks: number[][] = []
-    let current: number[] = []
-    let used = 0
-    let cap = firstPageCap
-
-    for (let i = 0; i < rows.length; i++) {
-      const h = (trNodes[i] as HTMLElement | undefined)?.offsetHeight || 92
-      if (current.length > 0 && used + h > cap) {
-        chunks.push(current)
-        current = [i]
-        used = h
-        cap = nextPageCap
-      } else {
-        current.push(i)
-        used += h
-      }
-    }
-    if (current.length > 0) chunks.push(current)
-    setPageBreaks(chunks)
-  }, [rows, title, showStats])
-
+  // แบ่งหน้าละ 5 มหาวิทยาลัย
   const pages: SummaryRow[][] = useMemo(() => {
-    if (rows.length === 0) return []
-    if (pageBreaks.length === 0) return [rows]
-    return pageBreaks
-      .map(indices => indices.map(i => rows[i]).filter(Boolean))
-      .filter(p => p.length > 0)
-  }, [rows, pageBreaks])
+    const out: SummaryRow[][] = []
+    for (let i = 0; i < rows.length; i += ROWS_PER_PAGE) {
+      out.push(rows.slice(i, i + ROWS_PER_PAGE))
+    }
+    return out
+  }, [rows])
 
   const watermarkBg = useMemo(() => {
     const text = (watermarkText || '').trim()
@@ -761,58 +721,6 @@ export default function SummaryView({ programs }: { programs: any[] }) {
           </div>
         )}
       </div>
-
-      {/* Off-screen measurement mirror สำหรับวัดความสูงแต่ละแถวเพื่อแบ่งหน้า A4 แม่นยำ */}
-      {rows.length > 0 && (
-        <div className="sum-measure" aria-hidden="true">
-          <div className="sum-card sum-a4-measure" data-png-theme={pngTheme}>
-            <div ref={measureHeadRef} className="sum-card-head">
-              <div className="sum-brand-head">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icon-70.png" alt="TCAS70" className="sum-brand-logo" width={34} height={42} />
-                <h1 className="sum-title">{title || 'สรุปผลการยื่นสมัครรอบ Portfolio'}</h1>
-              </div>
-              {showStats && (
-                <div className="sum-stats">
-                  <div className="sum-stat">
-                    <div className="sum-stat-label">ยื่นทั้งหมด</div>
-                    <div className="sum-stat-num" data-tone="blue">{stats.total}</div>
-                  </div>
-                  <div className="sum-stat-div" />
-                  <div className="sum-stat">
-                    <div className="sum-stat-label">มีสิทธิ์สัมภาษณ์</div>
-                    <div className="sum-stat-num" data-tone="green">{stats.eligible}</div>
-                  </div>
-                  <div className="sum-stat-div" />
-                  <div className="sum-stat">
-                    <div className="sum-stat-label">ผ่านคัดเลือก</div>
-                    <div className="sum-stat-num" data-tone="green">{stats.passed}</div>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="sum-table-outer">
-              <div className="sum-table-frame">
-                <table className="sum-table">
-                  <thead ref={measureTheadRef}>
-                    <tr>
-                      <th className="col-uni">มหาวิทยาลัย</th>
-                      <th className="col-info">รอบ / คณะ / สาขาวิชา</th>
-                      <th className="col-status">สิทธิ์สัมภาษณ์</th>
-                      <th className="col-status">ผลการสัมภาษณ์</th>
-                    </tr>
-                  </thead>
-                  <tbody ref={measureTbodyRef}>
-                    {rows.map(({ program: p, meta }) => (
-                      <tr key={p.id}>{renderRowCells(p, meta)}</tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* A4 Pages Preview */}
       {rows.length === 0 ? (
