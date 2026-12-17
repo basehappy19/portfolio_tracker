@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import toast from 'react-hot-toast'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, FileDown, GripVertical, ImageDown, Moon, RotateCcw, SlidersHorizontal, Sun } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FileDown, GripVertical, ImageDown, Moon, RotateCcw, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { APPLIED_STATUSES } from '@/lib/insights'
 import { getLocalLogo, getUniDomain, getUniColor, getUniAbbr, abbrFontScale } from '@/lib/university'
 
@@ -338,6 +338,32 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   const [failedAfterInterviewIds, setFailedAfterInterviewIds] = useState<Set<string>>(new Set())
   const [customOrder, setCustomOrder] = useState<string[] | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string; pageCount: number } | null>(null)
+
+  const closePdfPreview = () => {
+    setPdfPreview(prev => {
+      if (prev) URL.revokeObjectURL(prev.url)
+      return null
+    })
+  }
+
+  useEffect(() => {
+    if (!pdfPreview) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closePdfPreview()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [pdfPreview])
+
+  useEffect(() => {
+    return () => {
+      setPdfPreview(prev => {
+        if (prev) URL.revokeObjectURL(prev.url)
+        return null
+      })
+    }
+  }, [])
 
   useEffect(() => {
     try {
@@ -474,14 +500,29 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         pdf.addImage(dataUrl, 'PNG', 0, 0, 210, 297, undefined, 'FAST')
       }
 
-      pdf.save(`tcas-summary-${new Date().toISOString().slice(0, 10)}.pdf`)
-      toast.success(`ดาวน์โหลดสรุปผล (.pdf) ${pages.length} หน้าแล้ว`, { id: loading })
+      const blob = pdf.output('blob')
+      const url = URL.createObjectURL(blob)
+      const filename = `tcas-summary-${new Date().toISOString().slice(0, 10)}.pdf`
+      setPdfPreview(prev => {
+        if (prev) URL.revokeObjectURL(prev.url)
+        return { url, filename, pageCount: pages.length }
+      })
+      toast.success(`พร้อมดูตัวอย่าง PDF (${pages.length} หน้า)`, { id: loading })
     } catch (err) {
       console.error(err)
       toast.error('สร้างไฟล์ PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', { id: loading })
     } finally {
       setExporting(null)
     }
+  }
+
+  const triggerPdfDownload = () => {
+    if (!pdfPreview) return
+    const a = document.createElement('a')
+    a.href = pdfPreview.url
+    a.download = pdfPreview.filename
+    a.click()
+    toast.success(`ดาวน์โหลด ${pdfPreview.filename} แล้ว`)
   }
 
   const handleDownloadPngPages = async (onlyIndex?: number) => {
@@ -814,6 +855,50 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* PDF Preview Modal */}
+      {pdfPreview && (
+        <div
+          className="sum-pdf-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ตัวอย่างไฟล์ PDF"
+          onClick={e => { if (e.target === e.currentTarget) closePdfPreview() }}
+        >
+          <div className="sum-pdf-modal">
+            <div className="sum-pdf-modal-head">
+              <div>
+                <h3 className="sum-pdf-modal-title">ตัวอย่างไฟล์ PDF ({pdfPreview.pageCount} หน้า A4)</h3>
+                <div className="sum-pdf-modal-sub">{pdfPreview.filename}</div>
+              </div>
+              <div className="sum-pdf-modal-actions">
+                <a
+                  href={pdfPreview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm"
+                >
+                  <ExternalLink size={14} /> เปิดในแท็บใหม่
+                </a>
+                <button type="button" className="btn btn-primary btn-sm" onClick={triggerPdfDownload}>
+                  <FileDown size={14} /> ดาวน์โหลด PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-icon"
+                  onClick={closePdfPreview}
+                  aria-label="ปิดตัวอย่าง"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="sum-pdf-modal-body">
+              <iframe src={pdfPreview.url} title="ตัวอย่างไฟล์ PDF" className="sum-pdf-iframe" />
+            </div>
           </div>
         </div>
       )}
