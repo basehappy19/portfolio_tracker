@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import toast from 'react-hot-toast'
-import { CalendarDays, CalendarPlus, Columns3, Download, Eye, FileSpreadsheet, LayoutList, Link2, Moon, Plus, Search, Star, Sun, Waypoints, X, ChevronRight } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Columns3, Download, Eye, FileSpreadsheet, ImageDown, LayoutList, Link2, Moon, Plus, Search, Star, Sun, Table2, Waypoints, X, ChevronRight } from 'lucide-react'
 import { STATUS_META, STATUS_ORDER } from '@/lib/constants'
 import { computeUrgency, isFullDate, resolveAutoStatus } from '@/lib/utils'
 import { buildInterviewAlerts, exportCSV, exportICS, STATUS_DOT, TERMINAL_STATUSES } from '@/lib/insights'
@@ -18,12 +18,14 @@ const ProgramFormModal = dynamic(() => import('./ProgramFormModal'), { ssr: fals
 const CalendarView = dynamic(() => import('./CalendarView'), { ssr: false })
 const TimelineView = dynamic(() => import('./TimelineView'), { ssr: false })
 const CompareView = dynamic(() => import('./CompareView'), { ssr: false })
+const SummaryView = dynamic(() => import('./SummaryView'), { ssr: false })
 
 const VIEWS = [
   { id: 'list', label: 'รายการ', icon: LayoutList },
   { id: 'calendar', label: 'ปฏิทิน', icon: CalendarDays },
   { id: 'timeline', label: 'ไทม์ไลน์', icon: Waypoints },
   { id: 'compare', label: 'เปรียบเทียบ', icon: Columns3 },
+  { id: 'summary', label: 'สรุปผล', icon: Table2 },
 ] as const
 
 const SORTS: Record<string, string> = {
@@ -349,6 +351,9 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
             )}>
               {close => (
                 <>
+                  <button className="menu-item" onClick={() => { close(); setView('summary'); window.scrollTo({ top: 0 }) }}>
+                    <ImageDown size={16} /> ดูตารางสรุปผล (.png)
+                  </button>
                   <button className="menu-item" onClick={() => { close(); const n = exportICS(programs); toast.success(`ส่งออก ${n} กำหนดการ เปิดไฟล์เพื่อเพิ่มลงปฏิทิน`) }}>
                     <CalendarPlus size={16} /> เพิ่มลงปฏิทินในมือถือ (.ics)
                   </button>
@@ -467,6 +472,7 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
         {view === 'calendar' && <CalendarView programs={programs} onOpen={jumpTo} onEdit={readOnly ? undefined : openForm} />}
         {view === 'timeline' && <TimelineView programs={programs} onOpen={jumpTo} />}
         {view === 'compare' && <CompareView programs={programs} />}
+        {view === 'summary' && <SummaryView programs={programs} />}
       </main>
 
       {/* mobile nav + FAB */}
