@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
 import { resolveAutoStatus } from '@/lib/utils'
+import { clearSummaryPdfCache } from '@/lib/summary-cache'
 
 export async function getPrograms() {
   const programs = await prisma.program.findMany({
@@ -40,6 +41,7 @@ export async function getPrograms() {
   if (updates.length > 0) {
     await Promise.all(updates)
     await cleanupOrphans()
+    await clearSummaryPdfCache()
   }
 
   return programs.map((p: any) => ({
@@ -148,6 +150,7 @@ export async function createProgram(data: any) {
     },
     include: { documents: true, university: true, faculty: true, major: true, curriculum: true, round: true, status: true }
   })
+  await clearSummaryPdfCache()
   revalidatePath('/')
   
   return {
@@ -205,6 +208,7 @@ export async function updateProgram(id: string, data: any) {
   })
   
   await cleanupOrphans()
+  await clearSummaryPdfCache()
   
   revalidatePath('/')
   return {
@@ -221,6 +225,7 @@ export async function updateProgram(id: string, data: any) {
 export async function deleteProgram(id: string) {
   await prisma.program.delete({ where: { id } })
   await cleanupOrphans()
+  await clearSummaryPdfCache()
   revalidatePath('/')
 }
 
@@ -282,6 +287,7 @@ export async function updateStatus(programId: string, statusName: string) {
     where: { id: programId },
     data: { statusId: s.id }
   })
+  await clearSummaryPdfCache()
   revalidatePath('/')
 }
 
@@ -297,5 +303,6 @@ export async function seedPrograms(programsData: any[]) {
       }
     })
   }
+  await clearSummaryPdfCache()
   revalidatePath('/')
 }

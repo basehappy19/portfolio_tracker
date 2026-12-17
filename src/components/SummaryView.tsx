@@ -31,7 +31,42 @@ type SummaryRow = {
 // A4 Portrait at 96dpi (210mm x 297mm)
 const A4_WIDTH = 794
 const A4_HEIGHT = 1123
-const ROWS_PER_PAGE = 5
+const ROWS_PER_PAGE_OPTIONS = [5, 6, 7, 8, 10] as const
+
+type DensitySpec = {
+  rowH: number
+  logo: number
+  circle: number
+  icon: number
+  uniFs: number
+  campusFs: number
+  roundFs: number
+  facFs: number
+  majFs: number
+  labelFs: number
+  cellPadY: number
+}
+
+const DENSITY_BY_ROWS: Record<number, DensitySpec> = {
+  5:  { rowH: 186, logo: 74, circle: 60, icon: 36, uniFs: 14,   campusFs: 13,   roundFs: 15.5, facFs: 16.5, majFs: 18,   labelFs: 14,   cellPadY: 14 },
+  6:  { rowH: 154, logo: 64, circle: 54, icon: 32, uniFs: 13.5, campusFs: 12.5, roundFs: 15,   facFs: 15.5, majFs: 17,   labelFs: 13.5, cellPadY: 11 },
+  7:  { rowH: 132, logo: 54, circle: 48, icon: 28, uniFs: 13,   campusFs: 12,   roundFs: 14.5, facFs: 15,   majFs: 16.5, labelFs: 13,   cellPadY: 9 },
+  8:  { rowH: 115, logo: 48, circle: 44, icon: 26, uniFs: 12.5, campusFs: 11.5, roundFs: 14,   facFs: 14.5, majFs: 16,   labelFs: 12.5, cellPadY: 7 },
+  10: { rowH: 92,  logo: 40, circle: 38, icon: 22, uniFs: 12,   campusFs: 11,   roundFs: 13,   facFs: 13.5, majFs: 15,   labelFs: 12,   cellPadY: 5 },
+}
+
+function hashString(input: string): string {
+  let h1 = 0xdeadbeef ^ input.length
+  let h2 = 0x41c6ce57 ^ input.length
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
 
 function formatFaculty(raw?: string | null): string {
   const s = (raw || '').trim()
@@ -132,31 +167,31 @@ function resolveSummaryStatus(status: string, failedAfterInterview: boolean, uni
   return base
 }
 
-function StatusIconSvg({ kind }: { kind: IconKind }) {
+function StatusIconSvg({ kind, size = 36 }: { kind: IconKind; size?: number }) {
   if (kind === 'check') {
     return (
-      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M5.5 14.5L11.2 20.2L22.5 8.5" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     )
   }
   if (kind === 'cross') {
     return (
-      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M7.5 7.5L20.5 20.5M20.5 7.5L7.5 20.5" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
       </svg>
     )
   }
   if (kind === 'minus') {
     return (
-      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M6.5 14H21.5" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
       </svg>
     )
   }
   if (kind === 'clock') {
     return (
-      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <circle cx="14" cy="14" r="9.5" stroke="currentColor" strokeWidth="2.9" />
         <path d="M14 9V14.5L17.8 16.8" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -164,7 +199,7 @@ function StatusIconSvg({ kind }: { kind: IconKind }) {
   }
   if (kind === 'dots') {
     return (
-      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <circle cx="7" cy="14" r="2.6" fill="currentColor" />
         <circle cx="14" cy="14" r="2.6" fill="currentColor" />
         <circle cx="21" cy="14" r="2.6" fill="currentColor" />
@@ -173,7 +208,7 @@ function StatusIconSvg({ kind }: { kind: IconKind }) {
   }
   if (kind === 'undo') {
     return (
-      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M9.5 10.5L5.5 14.5L9.5 18.5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M6 14.5H17C19.8 14.5 22 16.7 22 19.5V20" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
       </svg>
@@ -182,14 +217,14 @@ function StatusIconSvg({ kind }: { kind: IconKind }) {
   return null
 }
 
-function StatusCellView({ cell }: { cell: StatusCell }) {
+function StatusCellView({ cell, iconSize }: { cell: StatusCell; iconSize: number }) {
   if (cell.kind === 'none') {
     return <span className="sum-status-dash">—</span>
   }
   return (
     <div className="sum-status-stack" data-tone={cell.tone}>
       <div className="sum-status-circle">
-        <StatusIconSvg kind={cell.kind} />
+        <StatusIconSvg kind={cell.kind} size={iconSize} />
       </div>
       <span className="sum-status-label">{cell.text}</span>
     </div>
@@ -291,7 +326,7 @@ function SummaryUniLogo({ university, logoUrl, size = 44 }: { university: string
   )
 }
 
-function renderRowCells(p: any, meta: RowStatus) {
+function renderRowCells(p: any, meta: RowStatus, density: DensitySpec) {
   const facultyText = formatFaculty(p.faculty)
   const majorText = formatMajor(p.major)
   const uniParts = splitUniversityCampus(p.university)
@@ -300,7 +335,7 @@ function renderRowCells(p: any, meta: RowStatus) {
     <>
       <td className="cell-uni">
         <div className="sum-uni-stack">
-          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={74} />
+          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={density.logo} />
           <div className="sum-uni-name">
             <div>{uniParts.main}</div>
             {uniParts.campus && <div className="sum-uni-campus">{uniParts.campus}</div>}
@@ -313,10 +348,10 @@ function renderRowCells(p: any, meta: RowStatus) {
         {majorText && <div className="sum-major-line">{majorText}</div>}
       </td>
       <td className="cell-status">
-        <StatusCellView cell={meta.eligible} />
+        <StatusCellView cell={meta.eligible} iconSize={density.icon} />
       </td>
       <td className="cell-status">
-        <StatusCellView cell={meta.result} />
+        <StatusCellView cell={meta.result} iconSize={density.icon} />
       </td>
     </>
   )
@@ -326,6 +361,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([])
 
   const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null)
+  const [rowsPerPage, setRowsPerPage] = useState<number>(5)
   const [pngTheme, setPngTheme] = useState<'light' | 'dark'>('light')
   const [title, setTitle] = useState('สรุปผลการยื่นสมัครรอบ Portfolio')
   const [showStats, setShowStats] = useState(true)
@@ -338,11 +374,12 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   const [failedAfterInterviewIds, setFailedAfterInterviewIds] = useState<Set<string>>(new Set())
   const [customOrder, setCustomOrder] = useState<string[] | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
-  const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string; pageCount: number } | null>(null)
+  const [cachedPdf, setCachedPdf] = useState<{ url: string; downloadUrl: string; filename: string; pageCount: number } | null>(null)
+  const [pdfPreview, setPdfPreview] = useState<{ url: string; downloadUrl: string; filename: string; pageCount: number; isBlob?: boolean } | null>(null)
 
   const closePdfPreview = () => {
     setPdfPreview(prev => {
-      if (prev) URL.revokeObjectURL(prev.url)
+      if (prev?.isBlob) URL.revokeObjectURL(prev.url)
       return null
     })
   }
@@ -359,7 +396,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   useEffect(() => {
     return () => {
       setPdfPreview(prev => {
-        if (prev) URL.revokeObjectURL(prev.url)
+        if (prev?.isBlob) URL.revokeObjectURL(prev.url)
         return null
       })
     }
@@ -372,8 +409,19 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         const parsed = JSON.parse(saved)
         if (Array.isArray(parsed) && parsed.length > 0) setCustomOrder(parsed)
       }
+      const savedRpp = Number(localStorage.getItem('summary_rows_per_page_v1'))
+      if (ROWS_PER_PAGE_OPTIONS.includes(savedRpp as (typeof ROWS_PER_PAGE_OPTIONS)[number])) {
+        setRowsPerPage(savedRpp)
+      }
     } catch {}
   }, [])
+
+  const updateRowsPerPage = (n: number) => {
+    setRowsPerPage(n)
+    try { localStorage.setItem('summary_rows_per_page_v1', String(n)) } catch {}
+  }
+
+  const density = DENSITY_BY_ROWS[rowsPerPage] || DENSITY_BY_ROWS[5]
 
   const saveCustomOrder = (next: string[] | null) => {
     setCustomOrder(next)
@@ -435,14 +483,55 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     return { total, eligible, passed }
   }, [rows])
 
-  // แบ่งหน้าละ 5 มหาวิทยาลัย
+  // แบ่งหน้าตามจำนวนที่เลือก
   const pages: SummaryRow[][] = useMemo(() => {
     const out: SummaryRow[][] = []
-    for (let i = 0; i < rows.length; i += ROWS_PER_PAGE) {
-      out.push(rows.slice(i, i + ROWS_PER_PAGE))
+    for (let i = 0; i < rows.length; i += rowsPerPage) {
+      out.push(rows.slice(i, i + rowsPerPage))
     }
     return out
-  }, [rows])
+  }, [rows, rowsPerPage])
+
+  const optionsHash = useMemo(() => {
+    const payload = JSON.stringify({
+      rowsPerPage,
+      pngTheme,
+      title,
+      showStats,
+      showWatermark,
+      watermarkText: showWatermark ? watermarkText : '',
+      includeUnapplied,
+      ids: rows.map(r => r.program.id),
+      failed: [...failedAfterInterviewIds].sort(),
+    })
+    return hashString(payload)
+  }, [rowsPerPage, pngTheme, title, showStats, showWatermark, watermarkText, includeUnapplied, rows, failedAfterInterviewIds])
+
+  // ตรวจสอบว่ามี PDF ที่สร้างไว้แล้วบนเซิร์ฟเวอร์ (และข้อมูลยังไม่เปลี่ยน) หรือไม่
+  useEffect(() => {
+    if (rows.length === 0) {
+      setCachedPdf(null)
+      return
+    }
+    let cancelled = false
+    fetch(`/api/summary-pdf?key=${encodeURIComponent(optionsHash)}&meta=1`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (cancelled) return
+        if (data?.exists && data.url) {
+          setCachedPdf({
+            url: data.url,
+            downloadUrl: data.downloadUrl || data.url,
+            filename: data.filename,
+            pageCount: data.pageCount,
+          })
+        } else {
+          setCachedPdf(null)
+        }
+      })
+      .catch(() => { if (!cancelled) setCachedPdf(null) })
+    return () => { cancelled = true }
+  }, [optionsHash, rows.length, programs])
 
   const watermarkBg = useMemo(() => {
     const text = (watermarkText || '').trim()
@@ -475,10 +564,17 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     })
   }
 
-  const handleDownloadPdf = async () => {
+  const handleOpenOrBuildPdf = async () => {
     if (exporting || pages.length === 0) return
+
+    // ถ้ามีไฟล์ PDF ล่าสุดเก็บบนเซิร์ฟเวอร์แล้ว เปิดดูได้ทันทีไม่ต้องสร้างใหม่
+    if (cachedPdf) {
+      setPdfPreview({ ...cachedPdf, isBlob: false })
+      return
+    }
+
     setExporting('pdf')
-    const loading = toast.loading(`กำลังสร้างไฟล์ PDF (${pages.length} หน้า A4)…`)
+    const loading = toast.loading(`กำลังสร้างและบันทึก PDF (${pages.length} หน้า A4)…`)
     try {
       if (document.fonts?.ready) await document.fonts.ready
       const { jsPDF } = await import('jspdf')
@@ -501,11 +597,38 @@ export default function SummaryView({ programs }: { programs: any[] }) {
       }
 
       const blob = pdf.output('blob')
-      const url = URL.createObjectURL(blob)
       const filename = `tcas-summary-${new Date().toISOString().slice(0, 10)}.pdf`
+
+      // อัปโหลดเก็บไว้บนเซิร์ฟเวอร์ (ฝั่งเซิร์ฟเวอร์จะลบไฟล์เก่าออกอัตโนมัติ)
+      try {
+        const fd = new FormData()
+        fd.append('file', blob, filename)
+        fd.append('optionsHash', optionsHash)
+        fd.append('filename', filename)
+        fd.append('pageCount', String(pages.length))
+        const res = await fetch('/api/summary-pdf', { method: 'POST', body: fd })
+        if (res.ok) {
+          const saved = await res.json()
+          const item = {
+            url: saved.url,
+            downloadUrl: saved.downloadUrl || saved.url,
+            filename: saved.filename || filename,
+            pageCount: saved.pageCount || pages.length,
+          }
+          setCachedPdf(item)
+          setPdfPreview({ ...item, isBlob: false })
+          toast.success(`สร้างและบันทึก PDF บนเซิร์ฟเวอร์แล้ว (${pages.length} หน้า)`, { id: loading })
+          return
+        }
+      } catch (uploadErr) {
+        console.error('Upload cached PDF failed, falling back to local blob:', uploadErr)
+      }
+
+      // fallback กรณีอัปโหลดไม่สำเร็จ
+      const blobUrl = URL.createObjectURL(blob)
       setPdfPreview(prev => {
-        if (prev) URL.revokeObjectURL(prev.url)
-        return { url, filename, pageCount: pages.length }
+        if (prev?.isBlob) URL.revokeObjectURL(prev.url)
+        return { url: blobUrl, downloadUrl: blobUrl, filename, pageCount: pages.length, isBlob: true }
       })
       toast.success(`พร้อมดูตัวอย่าง PDF (${pages.length} หน้า)`, { id: loading })
     } catch (err) {
@@ -519,7 +642,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   const triggerPdfDownload = () => {
     if (!pdfPreview) return
     const a = document.createElement('a')
-    a.href = pdfPreview.url
+    a.href = pdfPreview.downloadUrl
     a.download = pdfPreview.filename
     a.click()
     toast.success(`ดาวน์โหลด ${pdfPreview.filename} แล้ว`)
@@ -586,7 +709,8 @@ export default function SummaryView({ programs }: { programs: any[] }) {
             <h2 className="sum-controls-title">สรุปผลการยื่นสมัคร (ขนาด A4)</h2>
             <p className="sum-controls-sub">
               {customOrder ? 'เรียงตามลำดับที่กำหนดเอง' : 'เรียงตามมหาวิทยาลัยที่ประกาศผลใหม่สุด → เก่าสุด'}
-              {pages.length > 0 && ` • ทั้งหมด ${pages.length} หน้า A4`}
+              {pages.length > 0 && ` • หน้าละ ${rowsPerPage} มหาลัย (${pages.length} หน้า A4)`}
+              {cachedPdf && ' • มีไฟล์ PDF พร้อมดูบนเซิร์ฟเวอร์'}
             </p>
           </div>
           <div className="sum-export-actions">
@@ -604,16 +728,34 @@ export default function SummaryView({ programs }: { programs: any[] }) {
             </button>
             <button
               className="btn btn-primary"
-              onClick={handleDownloadPdf}
+              onClick={handleOpenOrBuildPdf}
               disabled={!!exporting || rows.length === 0}
             >
               <FileDown size={16} />
-              {exporting === 'pdf' ? 'กำลังสร้าง PDF…' : 'ส่งออกเป็น PDF'}
+              {exporting === 'pdf'
+                ? 'กำลังสร้าง PDF…'
+                : cachedPdf
+                  ? 'เปิดดู PDF (พร้อมแล้ว)'
+                  : 'สร้างและดูตัวอย่าง PDF'}
             </button>
           </div>
         </div>
 
         <div className="sum-controls-row">
+          <div className="sum-field">
+            <span className="sum-label">จำนวนต่อหน้า:</span>
+            <select
+              className="sum-select"
+              value={rowsPerPage}
+              onChange={e => updateRowsPerPage(Number(e.target.value))}
+              aria-label="จำนวนมหาวิทยาลัยต่อหน้า"
+            >
+              {ROWS_PER_PAGE_OPTIONS.map(n => (
+                <option key={n} value={n}>{n} มหาลัย / หน้า</option>
+              ))}
+            </select>
+          </div>
+
           <div className="sum-field">
             <span className="sum-label">ธีมเอกสาร:</span>
             <div className="sum-seg">
@@ -795,6 +937,17 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                   ref={el => { pageRefs.current[pageIndex] = el }}
                   className="sum-card sum-a4-page"
                   data-png-theme={pngTheme}
+                  style={{
+                    ['--sum-row-h' as any]: `${density.rowH}px`,
+                    ['--sum-cell-py' as any]: `${density.cellPadY}px`,
+                    ['--sum-circle-sz' as any]: `${density.circle}px`,
+                    ['--sum-uni-fs' as any]: `${density.uniFs}px`,
+                    ['--sum-campus-fs' as any]: `${density.campusFs}px`,
+                    ['--sum-round-fs' as any]: `${density.roundFs}px`,
+                    ['--sum-fac-fs' as any]: `${density.facFs}px`,
+                    ['--sum-maj-fs' as any]: `${density.majFs}px`,
+                    ['--sum-label-fs' as any]: `${density.labelFs}px`,
+                  }}
                 >
                   {showWatermark && watermarkBg && (
                     <div
@@ -846,7 +999,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                         </thead>
                         <tbody>
                           {pageRows.map(({ program: p, meta }) => (
-                            <tr key={p.id}>{renderRowCells(p, meta)}</tr>
+                            <tr key={p.id}>{renderRowCells(p, meta, density)}</tr>
                           ))}
                         </tbody>
                       </table>
