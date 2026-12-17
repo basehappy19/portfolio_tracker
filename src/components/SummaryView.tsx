@@ -293,8 +293,6 @@ function SummaryUniLogo({ university, logoUrl, size = 44 }: { university: string
 function renderRowCells(p: any, meta: RowStatus) {
   const facultyText = formatFaculty(p.faculty)
   const majorText = formatMajor(p.major)
-  const extraCurriculum =
-    p.curriculum && p.curriculum !== p.major && p.curriculum !== majorText ? p.curriculum : ''
   const uniParts = splitUniversityCampus(p.university)
 
   return (
@@ -312,7 +310,6 @@ function renderRowCells(p: any, meta: RowStatus) {
         {p.round && <div className="sum-round-line">{p.round}</div>}
         {facultyText && <div className="sum-faculty-line">{facultyText}</div>}
         {majorText && <div className="sum-major-line">{majorText}</div>}
-        {extraCurriculum && <div className="sum-project">{extraCurriculum}</div>}
       </td>
       <td className="cell-status">
         <StatusCellView cell={meta.eligible} />
