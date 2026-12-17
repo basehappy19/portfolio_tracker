@@ -1,9 +1,9 @@
 'use client'
 
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import toast from 'react-hot-toast'
-import { FileDown, SlidersHorizontal, Sun, Moon, ChevronDown, ChevronUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, FileDown, GripVertical, ImageDown, Moon, RotateCcw, SlidersHorizontal, Sun } from 'lucide-react'
 import { APPLIED_STATUSES } from '@/lib/insights'
 import { getLocalLogo, getUniDomain, getUniColor, getUniAbbr, abbrFontScale } from '@/lib/university'
 
@@ -250,7 +250,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
   const measureTheadRef = useRef<HTMLTableSectionElement>(null)
   const measureTbodyRef = useRef<HTMLTableSectionElement>(null)
 
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null)
   const [pngTheme, setPngTheme] = useState<'light' | 'dark'>('light')
   const [title, setTitle] = useState('สรุปผลการยื่นสมัครรอบ Portfolio')
   const [showStats, setShowStats] = useState(true)
@@ -261,10 +261,30 @@ export default function SummaryView({ programs }: { programs: any[] }) {
 
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set())
   const [failedAfterInterviewIds, setFailedAfterInterviewIds] = useState<Set<string>>(new Set())
+  const [customOrder, setCustomOrder] = useState<string[] | null>(null)
+  const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [pageBreaks, setPageBreaks] = useState<number[][]>([])
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('summary_custom_order_v1')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) setCustomOrder(parsed)
+      }
+    } catch {}
+  }, [])
+
+  const saveCustomOrder = (next: string[] | null) => {
+    setCustomOrder(next)
+    try {
+      if (next) localStorage.setItem('summary_custom_order_v1', JSON.stringify(next))
+      else localStorage.removeItem('summary_custom_order_v1')
+    } catch {}
+  }
+
   const candidatePrograms = useMemo(() => {
-    return programs
+    const defaultSorted = programs
       .filter(p => includeUnapplied || APPLIED_STATUSES.includes(p.status))
       .sort((a, b) => {
         const ka = getAnnouncementSortKey(a)
@@ -276,7 +296,23 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         }
         return (a.university || '').localeCompare(b.university || '', 'th')
       })
-  }, [programs, includeUnapplied])
+
+    if (!customOrder) return defaultSorted
+    const rank = new Map(customOrder.map((id, i) => [id, i]))
+    return [...defaultSorted].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : Number.MAX_SAFE_INTEGER
+      const rb = rank.has(b.id) ? rank.get(b.id)! : Number.MAX_SAFE_INTEGER
+      return ra - rb
+    })
+  }, [programs, includeUnapplied, customOrder])
+
+  const moveItem = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= candidatePrograms.length || fromIndex === toIndex) return
+    const ids = candidatePrograms.map(p => p.id)
+    const [moved] = ids.splice(fromIndex, 1)
+    ids.splice(toIndex, 0, moved)
+    saveCustomOrder(ids)
+  }
 
   const visiblePrograms = useMemo(
     () => candidatePrograms.filter(p => !excludedIds.has(p.id)),
@@ -378,7 +414,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
 
   const handleDownloadPdf = async () => {
     if (exporting || pages.length === 0) return
-    setExporting(true)
+    setExporting('pdf')
     const loading = toast.loading(`กำลังสร้างไฟล์ PDF (${pages.length} หน้า A4)…`)
     try {
       if (document.fonts?.ready) await document.fonts.ready
@@ -406,30 +442,95 @@ export default function SummaryView({ programs }: { programs: any[] }) {
       console.error(err)
       toast.error('สร้างไฟล์ PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', { id: loading })
     } finally {
-      setExporting(false)
+      setExporting(null)
+    }
+  }
+
+  const handleDownloadPngPages = async (onlyIndex?: number) => {
+    if (exporting || pages.length === 0) return
+    const targetIndices = onlyIndex != null ? [onlyIndex] : pages.map((_, i) => i)
+    setExporting('png')
+    const loading = toast.loading(
+      targetIndices.length > 1
+        ? `กำลังสร้างภาพ PNG ทั้งหมด ${targetIndices.length} หน้า…`
+        : 'กำลังสร้างภาพ PNG…'
+    )
+    try {
+      if (document.fonts?.ready) await document.fonts.ready
+      const bgColor = pngTheme === 'dark' ? '#12172a' : '#ffffff'
+      const dateStr = new Date().toISOString().slice(0, 10)
+
+      for (let k = 0; k < targetIndices.length; k++) {
+        const idx = targetIndices[k]
+        const el = pageRefs.current[idx]
+        if (!el) continue
+        const dataUrl = await toPng(el, {
+          cacheBust: true,
+          pixelRatio: 2,
+          width: A4_WIDTH,
+          height: A4_HEIGHT,
+          backgroundColor: bgColor,
+        })
+        const a = document.createElement('a')
+        a.href = dataUrl
+        a.download =
+          pages.length > 1
+            ? `tcas-summary-${dateStr}-page-${idx + 1}.png`
+            : `tcas-summary-${dateStr}.png`
+        a.click()
+        if (k < targetIndices.length - 1) {
+          await new Promise(r => setTimeout(r, 250))
+        }
+      }
+
+      toast.success(
+        targetIndices.length > 1
+          ? `ดาวน์โหลดภาพ PNG ครบทั้ง ${targetIndices.length} หน้าแล้ว`
+          : 'ดาวน์โหลดภาพ PNG แล้ว',
+        { id: loading }
+      )
+    } catch (err) {
+      console.error(err)
+      toast.error('สร้างภาพ PNG ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', { id: loading })
+    } finally {
+      setExporting(null)
     }
   }
 
   return (
     <section className="sum-page" aria-label="สรุปผลการยื่นสมัคร">
-      {/* Controls bar (ไม่อยู่ในไฟล์ PDF) */}
+      {/* Controls bar (ไม่อยู่ในไฟล์ส่งออก) */}
       <div className="sum-controls">
         <div className="sum-controls-top">
           <div>
-            <h2 className="sum-controls-title">สรุปผลการยื่นสมัคร (ขนาด A4 — ส่งออก PDF)</h2>
+            <h2 className="sum-controls-title">สรุปผลการยื่นสมัคร (ขนาด A4)</h2>
             <p className="sum-controls-sub">
-              เรียงตามมหาวิทยาลัยที่ประกาศผลใหม่สุด → เก่าสุด
+              {customOrder ? 'เรียงตามลำดับที่กำหนดเอง' : 'เรียงตามมหาวิทยาลัยที่ประกาศผลใหม่สุด → เก่าสุด'}
               {pages.length > 0 && ` • ทั้งหมด ${pages.length} หน้า A4`}
             </p>
           </div>
-          <button
-            className="btn btn-primary"
-            onClick={handleDownloadPdf}
-            disabled={exporting || rows.length === 0}
-          >
-            <FileDown size={16} />
-            {exporting ? 'กำลังสร้าง PDF…' : 'ส่งออกเป็น PDF'}
-          </button>
+          <div className="sum-export-actions">
+            <button
+              className="btn"
+              onClick={() => handleDownloadPngPages()}
+              disabled={!!exporting || rows.length === 0}
+            >
+              <ImageDown size={16} />
+              {exporting === 'png'
+                ? 'กำลังสร้าง PNG…'
+                : pages.length > 1
+                  ? `ดาวน์โหลด PNG (${pages.length} หน้า)`
+                  : 'ดาวน์โหลด PNG'}
+            </button>
+            <button
+              className="btn btn-primary"
+              onClick={handleDownloadPdf}
+              disabled={!!exporting || rows.length === 0}
+            >
+              <FileDown size={16} />
+              {exporting === 'pdf' ? 'กำลังสร้าง PDF…' : 'ส่งออกเป็น PDF'}
+            </button>
+          </div>
         </div>
 
         <div className="sum-controls-row">
@@ -478,7 +579,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
             aria-expanded={showCustomize}
           >
             <SlidersHorizontal size={14} />
-            ปรับหัวข้อ / คัดเลือกรายการ
+            จัดลำดับ / ปรับหัวข้อ / คัดเลือก
             {showCustomize ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
         </div>
@@ -496,16 +597,44 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                   placeholder="สรุปผลการยื่นสมัครรอบ Portfolio"
                 />
               </label>
+              {customOrder && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    saveCustomOrder(null)
+                    toast.success('รีเซ็ตกลับไปเรียงตามวันประกาศผลแล้ว')
+                  }}
+                >
+                  <RotateCcw size={13} /> รีเซ็ตลำดับ
+                </button>
+              )}
             </div>
 
             {candidatePrograms.length > 0 && (
               <div className="sum-pick-list">
-                {candidatePrograms.map(p => {
+                {candidatePrograms.map((p, idx) => {
                   const checked = !excludedIds.has(p.id)
                   const isFailed = p.status === 'ไม่ผ่านการคัดเลือก'
                   const afterInterview = failedAfterInterviewIds.has(p.id)
                   return (
-                    <div key={p.id} className="sum-pick-item">
+                    <div
+                      key={p.id}
+                      className="sum-pick-item"
+                      draggable
+                      data-dragging={dragIndex === idx}
+                      onDragStart={() => setDragIndex(idx)}
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={() => {
+                        if (dragIndex != null) moveItem(dragIndex, idx)
+                        setDragIndex(null)
+                      }}
+                      onDragEnd={() => setDragIndex(null)}
+                    >
+                      <span className="sum-drag-handle" title="ลากเพื่อสลับลำดับ" aria-hidden="true">
+                        <GripVertical size={15} />
+                      </span>
+                      <span className="sum-pick-order">{idx + 1}</span>
                       <label className="sum-pick-label">
                         <input type="checkbox" checked={checked} onChange={() => toggleExclude(p.id)} />
                         <span>
@@ -513,16 +642,38 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                           {p.major ? ` — ${formatMajor(p.major)}` : p.faculty ? ` — ${formatFaculty(p.faculty)}` : ''}
                         </span>
                       </label>
-                      {isFailed && checked && (
+                      <div className="sum-pick-actions">
+                        {isFailed && checked && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => toggleFailedMode(p.id)}
+                            title="สลับระหว่าง ไม่มีสิทธิ์สัมภาษณ์ กับ ไม่ผ่านสัมภาษณ์"
+                          >
+                            {afterInterview ? 'แสดงเป็น: ไม่ผ่านสัมภาษณ์' : 'แสดงเป็น: ไม่มีสิทธิ์สัมภาษณ์'}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="btn btn-sm"
-                          onClick={() => toggleFailedMode(p.id)}
-                          title="สลับระหว่าง ไม่มีสิทธิ์สัมภาษณ์ กับ ไม่ผ่านสัมภาษณ์"
+                          className="btn btn-sm btn-icon"
+                          onClick={() => moveItem(idx, idx - 1)}
+                          disabled={idx === 0}
+                          aria-label="เลื่อนขึ้น"
+                          title="เลื่อนขึ้น"
                         >
-                          {afterInterview ? 'แสดงเป็น: ไม่ผ่านสัมภาษณ์' : 'แสดงเป็น: ไม่มีสิทธิ์สัมภาษณ์'}
+                          <ArrowUp size={14} />
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-icon"
+                          onClick={() => moveItem(idx, idx + 1)}
+                          disabled={idx === candidatePrograms.length - 1}
+                          aria-label="เลื่อนลง"
+                          title="เลื่อนลง"
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                      </div>
                     </div>
                   )
                 })}
@@ -600,7 +751,17 @@ export default function SummaryView({ programs }: { programs: any[] }) {
             {pages.map((pageRows, pageIndex) => (
               <div key={pageIndex} className="sum-page-wrap">
                 {pages.length > 1 && (
-                  <div className="sum-page-indicator">หน้า {pageIndex + 1} / {pages.length} (A4)</div>
+                  <div className="sum-page-bar">
+                    <span className="sum-page-indicator">หน้า {pageIndex + 1} / {pages.length} (A4)</span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => handleDownloadPngPages(pageIndex)}
+                      disabled={!!exporting}
+                    >
+                      <ImageDown size={13} /> ดาวน์โหลด PNG หน้านี้
+                    </button>
+                  </div>
                 )}
                 <div
                   ref={el => { pageRefs.current[pageIndex] = el }}
