@@ -233,8 +233,8 @@ export default function SummaryView({ programs }: { programs: any[] }) {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
-    const fill = pngTheme === 'dark' ? 'rgba(255,255,255,0.11)' : 'rgba(20,27,52,0.09)'
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="210" height="96"><text x="105" y="54" text-anchor="middle" fill="${fill}" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="22" letter-spacing="1" transform="rotate(-16 105 48)">${safeText}</text></svg>`
+    const fill = pngTheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(20,27,52,0.065)'
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320"><text x="115" y="78" text-anchor="middle" fill="${fill}" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="20" letter-spacing="0.8" transform="rotate(-15 115 72)">${safeText}</text><text x="415" y="152" text-anchor="middle" fill="${fill}" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="20" letter-spacing="0.8" transform="rotate(-18 415 146)">${safeText}</text><text x="225" y="268" text-anchor="middle" fill="${fill}" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="20" letter-spacing="0.8" transform="rotate(-12 225 262)">${safeText}</text></svg>`
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
   }, [showWatermark, watermarkText, pngTheme])
 
