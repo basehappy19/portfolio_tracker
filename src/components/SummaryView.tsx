@@ -39,6 +39,16 @@ function formatMajor(raw?: string | null): string {
   return `สาขาวิชา${s}`
 }
 
+function splitUniversityCampus(raw?: string | null): { main: string; campus: string } {
+  const s = (raw || '').trim()
+  if (!s) return { main: '', campus: '' }
+  const match = s.match(/^(.*?)\s+((?:วิทยาเขต|ศูนย์)\S.*|\([^)]+\))$/)
+  if (match && match[1]) {
+    return { main: match[1].trim(), campus: match[2].trim() }
+  }
+  return { main: s, campus: '' }
+}
+
 function resolveSummaryStatus(status: string, failedAfterInterview: boolean): RowStatus {
   switch (status) {
     case 'ผ่านการคัดเลือก':
@@ -201,13 +211,17 @@ function renderRowCells(p: any, meta: RowStatus) {
   const majorText = formatMajor(p.major)
   const extraCurriculum =
     p.curriculum && p.curriculum !== p.major && p.curriculum !== majorText ? p.curriculum : ''
+  const uniParts = splitUniversityCampus(p.university)
 
   return (
     <>
       <td className="cell-uni">
         <div className="sum-uni-stack">
-          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={60} />
-          <div className="sum-uni-name">{p.university}</div>
+          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={58} />
+          <div className="sum-uni-name">
+            <div>{uniParts.main}</div>
+            {uniParts.campus && <div className="sum-uni-campus">{uniParts.campus}</div>}
+          </div>
         </div>
       </td>
       <td className="cell-info">
@@ -523,8 +537,9 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         <div className="sum-measure" aria-hidden="true">
           <div className="sum-card sum-a4-measure" data-png-theme={pngTheme}>
             <div ref={measureHeadRef} className="sum-card-head">
-              <div>
-                <div className="sum-kicker">TCAS PORTFOLIO SUMMARY</div>
+              <div className="sum-brand-head">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icon-70.png" alt="TCAS70" className="sum-brand-logo" width={34} height={42} />
                 <h1 className="sum-title">{title || 'สรุปผลการยื่นสมัครรอบ Portfolio'}</h1>
               </div>
               {showStats && (
@@ -602,8 +617,9 @@ export default function SummaryView({ programs }: { programs: any[] }) {
 
                   {pageIndex === 0 && (
                     <div className="sum-card-head">
-                      <div>
-                        <div className="sum-kicker">TCAS PORTFOLIO SUMMARY</div>
+                      <div className="sum-brand-head">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src="/icon-70.png" alt="TCAS70" className="sum-brand-logo" width={34} height={42} />
                         <h1 className="sum-title">{title || 'สรุปผลการยื่นสมัครรอบ Portfolio'}</h1>
                       </div>
 
