@@ -352,7 +352,7 @@ export default function TrackerApp({ initialPrograms, readOnly = false }: { init
               {close => (
                 <>
                   <button className="menu-item" onClick={() => { close(); setView('summary'); window.scrollTo({ top: 0 }) }}>
-                    <ImageDown size={16} /> ดูตารางสรุปผล (.png)
+                    <ImageDown size={16} /> ดูตารางสรุปผล (.pdf)
                   </button>
                   <button className="menu-item" onClick={() => { close(); const n = exportICS(programs); toast.success(`ส่งออก ${n} กำหนดการ เปิดไฟล์เพื่อเพิ่มลงปฏิทิน`) }}>
                     <CalendarPlus size={16} /> เพิ่มลงปฏิทินในมือถือ (.ics)

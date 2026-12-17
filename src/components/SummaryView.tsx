@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import toast from 'react-hot-toast'
-import { Download, SlidersHorizontal, Sun, Moon, ChevronDown, ChevronUp } from 'lucide-react'
+import { FileDown, SlidersHorizontal, Sun, Moon, ChevronDown, ChevronUp } from 'lucide-react'
 import { APPLIED_STATUSES } from '@/lib/insights'
 import { getLocalLogo, getUniDomain, getUniColor, getUniAbbr, abbrFontScale } from '@/lib/university'
 
@@ -14,6 +14,29 @@ type RowStatus = {
   result: { text: string; tone: Tone }
   isEligible: boolean
   isPassed: boolean
+}
+
+type SummaryRow = {
+  program: any
+  meta: RowStatus
+}
+
+// A4 Portrait at 96dpi (210mm x 297mm)
+const A4_WIDTH = 794
+const A4_HEIGHT = 1123
+
+function formatFaculty(raw?: string | null): string {
+  const s = (raw || '').trim()
+  if (!s) return ''
+  if (/^(คณะ|วิทยาลัย|สำนักวิชา|สถาบัน|บัณฑิตวิทยาลัย)/.test(s)) return s
+  return `คณะ${s}`
+}
+
+function formatMajor(raw?: string | null): string {
+  const s = (raw || '').trim()
+  if (!s) return ''
+  if (/^(สาขาวิชา|สาขา|สำนักวิชา|วิทยาลัย|หลักสูตร)/.test(s)) return s
+  return `สาขาวิชา${s}`
 }
 
 function resolveSummaryStatus(status: string, failedAfterInterview: boolean): RowStatus {
@@ -96,7 +119,7 @@ function getAnnouncementSortKey(p: any): string {
   )
 }
 
-function SummaryUniLogo({ university, logoUrl, size = 64 }: { university: string; logoUrl?: string | null; size?: number }) {
+function SummaryUniLogo({ university, logoUrl, size = 60 }: { university: string; logoUrl?: string | null; size?: number }) {
   const [imgError, setImgError] = useState(false)
   const localLogo = getLocalLogo(university)
   const domain = getUniDomain(university)
@@ -104,7 +127,6 @@ function SummaryUniLogo({ university, logoUrl, size = 64 }: { university: string
   const abbr = getUniAbbr(university)
 
   const rawSrc = logoUrl || localLogo || (domain ? `https://www.google.com/s2/favicons?sz=128&domain=${domain}` : null)
-  // ใช้ proxy เฉพาะลิงก์ภายนอกเพื่อให้ export PNG ไม่ติด CORS
   const src = rawSrc && /^https?:\/\//i.test(rawSrc)
     ? `/api/logo-proxy?url=${encodeURIComponent(rawSrc)}`
     : rawSrc
@@ -174,10 +196,47 @@ function SummaryUniLogo({ university, logoUrl, size = 64 }: { university: string
   )
 }
 
-export default function SummaryView({ programs }: { programs: any[] }) {
-  const cardRef = useRef<HTMLDivElement>(null)
-  const [exporting, setExporting] = useState(false)
+function renderRowCells(p: any, meta: RowStatus) {
+  const facultyText = formatFaculty(p.faculty)
+  const majorText = formatMajor(p.major)
+  const extraCurriculum =
+    p.curriculum && p.curriculum !== p.major && p.curriculum !== majorText ? p.curriculum : ''
 
+  return (
+    <>
+      <td className="cell-uni">
+        <div className="sum-uni-stack">
+          <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={60} />
+          <div className="sum-uni-name">{p.university}</div>
+        </div>
+      </td>
+      <td className="cell-info">
+        {p.round && <div className="sum-round-line">{p.round}</div>}
+        {facultyText && <div className="sum-faculty-line">{facultyText}</div>}
+        {majorText && <div className="sum-major-line">{majorText}</div>}
+        {extraCurriculum && <div className="sum-project">{extraCurriculum}</div>}
+      </td>
+      <td className="cell-status">
+        <span className="sum-status-text" data-tone={meta.eligible.tone}>
+          {meta.eligible.text}
+        </span>
+      </td>
+      <td className="cell-status">
+        <span className="sum-status-text" data-tone={meta.result.tone}>
+          {meta.result.text}
+        </span>
+      </td>
+    </>
+  )
+}
+
+export default function SummaryView({ programs }: { programs: any[] }) {
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([])
+  const measureHeadRef = useRef<HTMLDivElement>(null)
+  const measureTheadRef = useRef<HTMLTableSectionElement>(null)
+  const measureTbodyRef = useRef<HTMLTableSectionElement>(null)
+
+  const [exporting, setExporting] = useState(false)
   const [pngTheme, setPngTheme] = useState<'light' | 'dark'>('light')
   const [title, setTitle] = useState('สรุปผลการยื่นสมัครรอบ Portfolio')
   const [showStats, setShowStats] = useState(true)
@@ -188,6 +247,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
 
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set())
   const [failedAfterInterviewIds, setFailedAfterInterviewIds] = useState<Set<string>>(new Set())
+  const [pageBreaks, setPageBreaks] = useState<number[][]>([])
 
   const candidatePrograms = useMemo(() => {
     return programs
@@ -209,7 +269,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     [candidatePrograms, excludedIds]
   )
 
-  const rows = useMemo(
+  const rows: SummaryRow[] = useMemo(
     () =>
       visiblePrograms.map(p => ({
         program: p,
@@ -224,6 +284,52 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     const passed = rows.filter(r => r.meta.isPassed).length
     return { total, eligible, passed }
   }, [rows])
+
+  // คำนวณแบ่งหน้า A4 อัตโนมัติจากความสูงจริงของแต่ละแถว เพื่อไม่ให้แถวถูกตัดครึ่งหน้า
+  useLayoutEffect(() => {
+    if (rows.length === 0) {
+      setPageBreaks([])
+      return
+    }
+    const headH = measureHeadRef.current?.offsetHeight ?? 100
+    const theadH = measureTheadRef.current?.offsetHeight ?? 46
+    const trNodes = measureTbodyRef.current ? Array.from(measureTbodyRef.current.children) : []
+
+    const bottomPad = 28
+    const topPadContinuation = 28
+    const safetyGap = 6
+
+    const firstPageCap = A4_HEIGHT - headH - theadH - bottomPad - safetyGap
+    const nextPageCap = A4_HEIGHT - topPadContinuation - theadH - bottomPad - safetyGap
+
+    const chunks: number[][] = []
+    let current: number[] = []
+    let used = 0
+    let cap = firstPageCap
+
+    for (let i = 0; i < rows.length; i++) {
+      const h = (trNodes[i] as HTMLElement | undefined)?.offsetHeight || 128
+      if (current.length > 0 && used + h > cap) {
+        chunks.push(current)
+        current = [i]
+        used = h
+        cap = nextPageCap
+      } else {
+        current.push(i)
+        used += h
+      }
+    }
+    if (current.length > 0) chunks.push(current)
+    setPageBreaks(chunks)
+  }, [rows, title, showStats])
+
+  const pages: SummaryRow[][] = useMemo(() => {
+    if (rows.length === 0) return []
+    if (pageBreaks.length === 0) return [rows]
+    return pageBreaks
+      .map(indices => indices.map(i => rows[i]).filter(Boolean))
+      .filter(p => p.length > 0)
+  }, [rows, pageBreaks])
 
   const watermarkBg = useMemo(() => {
     const text = (watermarkText || '').trim()
@@ -256,27 +362,35 @@ export default function SummaryView({ programs }: { programs: any[] }) {
     })
   }
 
-  const handleDownloadPng = async () => {
-    const node = cardRef.current
-    if (!node || exporting) return
+  const handleDownloadPdf = async () => {
+    if (exporting || pages.length === 0) return
     setExporting(true)
-    const loading = toast.loading('กำลังสร้างไฟล์ภาพ PNG…')
+    const loading = toast.loading(`กำลังสร้างไฟล์ PDF (${pages.length} หน้า A4)…`)
     try {
-      // รอให้รูปและฟอนต์โหลดครบก่อนแคปภาพ
       if (document.fonts?.ready) await document.fonts.ready
-      const dataUrl = await toPng(node, {
-        cacheBust: true,
-        pixelRatio: 2.5,
-        backgroundColor: pngTheme === 'dark' ? '#12172a' : '#ffffff',
-      })
-      const a = document.createElement('a')
-      a.href = dataUrl
-      a.download = `tcas-summary-${new Date().toISOString().slice(0, 10)}.png`
-      a.click()
-      toast.success('ดาวน์โหลดภาพสรุปผล (.png) แล้ว', { id: loading })
+      const { jsPDF } = await import('jspdf')
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
+      const bgColor = pngTheme === 'dark' ? '#12172a' : '#ffffff'
+
+      for (let i = 0; i < pages.length; i++) {
+        const el = pageRefs.current[i]
+        if (!el) continue
+        const dataUrl = await toPng(el, {
+          cacheBust: true,
+          pixelRatio: 2,
+          width: A4_WIDTH,
+          height: A4_HEIGHT,
+          backgroundColor: bgColor,
+        })
+        if (i > 0) pdf.addPage('a4', 'portrait')
+        pdf.addImage(dataUrl, 'PNG', 0, 0, 210, 297, undefined, 'FAST')
+      }
+
+      pdf.save(`tcas-summary-${new Date().toISOString().slice(0, 10)}.pdf`)
+      toast.success(`ดาวน์โหลดสรุปผล (.pdf) ${pages.length} หน้าแล้ว`, { id: loading })
     } catch (err) {
       console.error(err)
-      toast.error('สร้างภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', { id: loading })
+      toast.error('สร้างไฟล์ PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', { id: loading })
     } finally {
       setExporting(false)
     }
@@ -284,26 +398,29 @@ export default function SummaryView({ programs }: { programs: any[] }) {
 
   return (
     <section className="sum-page" aria-label="สรุปผลการยื่นสมัคร">
-      {/* Controls bar (ไม่อยู่ในไฟล์ PNG ที่ดาวน์โหลด) */}
+      {/* Controls bar (ไม่อยู่ในไฟล์ PDF) */}
       <div className="sum-controls">
         <div className="sum-controls-top">
           <div>
-            <h2 className="sum-controls-title">สรุปผลการยื่นสมัคร (ส่งออกเป็น PNG)</h2>
-            <p className="sum-controls-sub">เรียงตามมหาวิทยาลัยที่ประกาศผลใหม่สุด → เก่าสุด</p>
+            <h2 className="sum-controls-title">สรุปผลการยื่นสมัคร (ขนาด A4 — ส่งออก PDF)</h2>
+            <p className="sum-controls-sub">
+              เรียงตามมหาวิทยาลัยที่ประกาศผลใหม่สุด → เก่าสุด
+              {pages.length > 0 && ` • ทั้งหมด ${pages.length} หน้า A4`}
+            </p>
           </div>
           <button
             className="btn btn-primary"
-            onClick={handleDownloadPng}
+            onClick={handleDownloadPdf}
             disabled={exporting || rows.length === 0}
           >
-            <Download size={16} />
-            {exporting ? 'กำลังสร้างภาพ…' : 'ดาวน์โหลดเป็น PNG'}
+            <FileDown size={16} />
+            {exporting ? 'กำลังสร้าง PDF…' : 'ส่งออกเป็น PDF'}
           </button>
         </div>
 
         <div className="sum-controls-row">
           <div className="sum-field">
-            <span className="sum-label">ธีมภาพ:</span>
+            <span className="sum-label">ธีมเอกสาร:</span>
             <div className="sum-seg">
               <button type="button" aria-pressed={pngTheme === 'light'} onClick={() => setPngTheme('light')}>
                 <Sun size={13} /> สว่าง
@@ -356,7 +473,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
           <div className="sum-drawer">
             <div className="sum-drawer-head">
               <label className="sum-drawer-title-field">
-                <span>หัวข้อบนภาพ:</span>
+                <span>หัวข้อบนเอกสาร:</span>
                 <input
                   type="text"
                   className="sum-input"
@@ -379,7 +496,7 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                         <input type="checkbox" checked={checked} onChange={() => toggleExclude(p.id)} />
                         <span>
                           <b>{p.university}</b>
-                          {p.major ? ` — ${p.major}` : p.faculty ? ` — ${p.faculty}` : ''}
+                          {p.major ? ` — ${formatMajor(p.major)}` : p.faculty ? ` — ${formatFaculty(p.faculty)}` : ''}
                         </span>
                       </label>
                       {isFailed && checked && (
@@ -401,33 +518,15 @@ export default function SummaryView({ programs }: { programs: any[] }) {
         )}
       </div>
 
-      {/* PNG Export Canvas Area */}
-      {rows.length === 0 ? (
-        <div className="empty" style={{ marginTop: 20 }}>
-          <h3>ยังไม่มีรายการสำหรับสรุปผล</h3>
-          <p>
-            {programs.length === 0
-              ? 'เพิ่มโครงการที่ยื่นสมัครก่อน แล้วกลับมาดูตารางสรุปที่นี่'
-              : 'ยังไม่มีโครงการที่ยื่นสมัครแล้ว ลองติ๊ก "รวมรายการที่ยังไม่ยื่น" เพื่อดูทั้งหมด'}
-          </p>
-        </div>
-      ) : (
-        <div className="sum-preview-scroll">
-          <div ref={cardRef} className="sum-card" data-png-theme={pngTheme}>
-            {showWatermark && watermarkBg && (
-              <div
-                className="sum-watermark"
-                style={{ backgroundImage: watermarkBg }}
-                aria-hidden="true"
-              />
-            )}
-
-            <div className="sum-card-head">
+      {/* Off-screen measurement mirror สำหรับวัดความสูงแต่ละแถวเพื่อแบ่งหน้า A4 แม่นยำ */}
+      {rows.length > 0 && (
+        <div className="sum-measure" aria-hidden="true">
+          <div className="sum-card sum-a4-measure" data-png-theme={pngTheme}>
+            <div ref={measureHeadRef} className="sum-card-head">
               <div>
                 <div className="sum-kicker">TCAS PORTFOLIO SUMMARY</div>
                 <h1 className="sum-title">{title || 'สรุปผลการยื่นสมัครรอบ Portfolio'}</h1>
               </div>
-
               {showStats && (
                 <div className="sum-stats">
                   <div className="sum-stat">
@@ -447,65 +546,110 @@ export default function SummaryView({ programs }: { programs: any[] }) {
                 </div>
               )}
             </div>
-
             <div className="sum-table-outer">
               <div className="sum-table-frame">
                 <table className="sum-table">
-                  <thead>
+                  <thead ref={measureTheadRef}>
                     <tr>
                       <th className="col-uni">มหาวิทยาลัย</th>
-                      <th className="col-info">รอบ / โครงการ / คณะ–สาขา</th>
+                      <th className="col-info">รอบ / คณะ / สาขาวิชา</th>
                       <th className="col-status">สิทธิ์สัมภาษณ์</th>
                       <th className="col-status">ผลการสัมภาษณ์</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {rows.map(({ program: p, meta }) => {
-                      const hasRoundOrFaculty = Boolean(p.round || p.faculty)
-                      const primaryLine = p.major || p.curriculum || p.faculty || p.university
-                      const secondaryLine =
-                        p.curriculum && p.curriculum !== primaryLine
-                          ? p.curriculum
-                          : p.major && p.faculty && !hasRoundOrFaculty
-                            ? p.faculty
-                            : ''
-
-                      return (
-                        <tr key={p.id}>
-                          <td className="cell-uni">
-                            <div className="sum-uni-stack">
-                              <SummaryUniLogo university={p.university} logoUrl={p.logoUrl} size={64} />
-                              <div className="sum-uni-name">{p.university}</div>
-                            </div>
-                          </td>
-                          <td className="cell-info">
-                            {hasRoundOrFaculty && (
-                              <div className="sum-meta-line">
-                                {p.round && <span className="sum-round">{p.round}</span>}
-                                {p.round && p.faculty && <span className="sum-dot">•</span>}
-                                {p.faculty && <span className="sum-faculty">{p.faculty}</span>}
-                              </div>
-                            )}
-                            <div className="sum-major">{primaryLine}</div>
-                            {secondaryLine && <div className="sum-project">{secondaryLine}</div>}
-                          </td>
-                          <td className="cell-status">
-                            <span className="sum-status-text" data-tone={meta.eligible.tone}>
-                              {meta.eligible.text}
-                            </span>
-                          </td>
-                          <td className="cell-status">
-                            <span className="sum-status-text" data-tone={meta.result.tone}>
-                              {meta.result.text}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
+                  <tbody ref={measureTbodyRef}>
+                    {rows.map(({ program: p, meta }) => (
+                      <tr key={p.id}>{renderRowCells(p, meta)}</tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* A4 Pages Preview */}
+      {rows.length === 0 ? (
+        <div className="empty" style={{ marginTop: 20 }}>
+          <h3>ยังไม่มีรายการสำหรับสรุปผล</h3>
+          <p>
+            {programs.length === 0
+              ? 'เพิ่มโครงการที่ยื่นสมัครก่อน แล้วกลับมาดูตารางสรุปที่นี่'
+              : 'ยังไม่มีโครงการที่ยื่นสมัครแล้ว ลองติ๊ก "รวมรายการที่ยังไม่ยื่น" เพื่อดูทั้งหมด'}
+          </p>
+        </div>
+      ) : (
+        <div className="sum-preview-scroll">
+          <div className="sum-pages-stack">
+            {pages.map((pageRows, pageIndex) => (
+              <div key={pageIndex} className="sum-page-wrap">
+                {pages.length > 1 && (
+                  <div className="sum-page-indicator">หน้า {pageIndex + 1} / {pages.length} (A4)</div>
+                )}
+                <div
+                  ref={el => { pageRefs.current[pageIndex] = el }}
+                  className="sum-card sum-a4-page"
+                  data-png-theme={pngTheme}
+                >
+                  {showWatermark && watermarkBg && (
+                    <div
+                      className="sum-watermark"
+                      style={{ backgroundImage: watermarkBg }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {pageIndex === 0 && (
+                    <div className="sum-card-head">
+                      <div>
+                        <div className="sum-kicker">TCAS PORTFOLIO SUMMARY</div>
+                        <h1 className="sum-title">{title || 'สรุปผลการยื่นสมัครรอบ Portfolio'}</h1>
+                      </div>
+
+                      {showStats && (
+                        <div className="sum-stats">
+                          <div className="sum-stat">
+                            <div className="sum-stat-label">ยื่นทั้งหมด</div>
+                            <div className="sum-stat-num" data-tone="blue">{stats.total}</div>
+                          </div>
+                          <div className="sum-stat-div" />
+                          <div className="sum-stat">
+                            <div className="sum-stat-label">มีสิทธิ์สัมภาษณ์</div>
+                            <div className="sum-stat-num" data-tone="green">{stats.eligible}</div>
+                          </div>
+                          <div className="sum-stat-div" />
+                          <div className="sum-stat">
+                            <div className="sum-stat-label">ผ่านคัดเลือก</div>
+                            <div className="sum-stat-num" data-tone="green">{stats.passed}</div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="sum-table-outer" data-continuation={pageIndex > 0}>
+                    <div className="sum-table-frame">
+                      <table className="sum-table">
+                        <thead>
+                          <tr>
+                            <th className="col-uni">มหาวิทยาลัย</th>
+                            <th className="col-info">รอบ / คณะ / สาขาวิชา</th>
+                            <th className="col-status">สิทธิ์สัมภาษณ์</th>
+                            <th className="col-status">ผลการสัมภาษณ์</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageRows.map(({ program: p, meta }) => (
+                            <tr key={p.id}>{renderRowCells(p, meta)}</tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
