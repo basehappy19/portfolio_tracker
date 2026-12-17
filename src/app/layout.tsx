@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bai_Jamjuree, IBM_Plex_Sans_Thai } from 'next/font/google';
+import { Bai_Jamjuree, IBM_Plex_Sans_Thai, IBM_Plex_Sans_Thai_Looped } from 'next/font/google';
 import "./globals.css";
 import { Toaster } from 'react-hot-toast';
 
@@ -14,6 +14,13 @@ const plexThai = IBM_Plex_Sans_Thai({
   subsets: ['thai', 'latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-plex-thai',
+  display: 'swap',
+});
+
+const plexThaiLooped = IBM_Plex_Sans_Thai_Looped({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plex-looped',
   display: 'swap',
 });
 
@@ -36,7 +43,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(!t){
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${bai.variable} ${plexThai.variable}`} suppressHydrationWarning>
+    <html lang="th" className={`${bai.variable} ${plexThai.variable} ${plexThaiLooped.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

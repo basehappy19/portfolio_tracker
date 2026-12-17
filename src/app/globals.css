@@ -852,7 +852,7 @@ html, body { overflow-x: hidden; }
 .sum-page-indicator { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
 .sum-card {
   position: relative; width: 794px; overflow: hidden;
-  box-shadow: var(--shadow-2); font-family: var(--font-ui);
+  box-shadow: var(--shadow-2); font-family: var(--font-plex-looped), var(--font-ui);
 }
 .sum-a4-page { width: 794px; height: 1123px; border-radius: 6px; }
 .sum-card[data-png-theme="light"] {
@@ -915,11 +915,11 @@ html, body { overflow-x: hidden; }
 }
 .sum-brand-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sum-brand-logo { width: 30px; height: 38px; object-fit: contain; flex-shrink: 0; display: block; }
-.sum-title { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 800; letter-spacing: -.015em; color: var(--sc-text); line-height: 1.2; }
+.sum-title { margin: 0; font-family: inherit; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--sc-text); line-height: 1.25; }
 .sum-stats { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
 .sum-stat { text-align: right; }
 .sum-stat-label { font-size: 12px; font-weight: 600; color: var(--sc-sub); white-space: nowrap; }
-.sum-stat-num { font-family: var(--font-display); font-size: 28px; font-weight: 900; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.sum-stat-num { font-family: inherit; font-size: 28px; font-weight: 700; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .sum-stat-num[data-tone="blue"] { color: var(--sc-blue); }
 .sum-stat-num[data-tone="green"] { color: var(--sc-green); }
 .sum-stat-div { width: 1px; height: 32px; background: var(--sc-border); }
