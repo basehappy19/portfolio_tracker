@@ -8,10 +8,17 @@ import { APPLIED_STATUSES } from '@/lib/insights'
 import { getLocalLogo, getUniDomain, getUniColor, getUniAbbr, abbrFontScale } from '@/lib/university'
 
 type Tone = 'green' | 'red' | 'amber' | 'blue' | 'slate' | 'purple' | 'faint'
+type IconKind = 'check' | 'cross' | 'minus' | 'clock' | 'dots' | 'undo' | 'none'
+
+type StatusCell = {
+  kind: IconKind
+  text: string
+  tone: Tone
+}
 
 type RowStatus = {
-  eligible: { text: string; tone: Tone }
-  result: { text: string; tone: Tone }
+  eligible: StatusCell
+  result: StatusCell
   isEligible: boolean
   isPassed: boolean
 }
@@ -53,63 +60,127 @@ function resolveSummaryStatus(status: string, failedAfterInterview: boolean): Ro
   switch (status) {
     case 'ผ่านการคัดเลือก':
       return {
-        eligible: { text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { text: 'ผ่านการคัดเลือก', tone: 'green' },
+        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+        result: { kind: 'check', text: 'ผ่านการคัดเลือก', tone: 'green' },
         isEligible: true,
         isPassed: true,
       }
     case 'สละสิทธิ์':
       return {
-        eligible: { text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { text: 'สละสิทธิ์', tone: 'purple' },
+        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+        result: { kind: 'undo', text: 'สละสิทธิ์', tone: 'purple' },
         isEligible: true,
         isPassed: true,
       }
     case 'ไม่ไปสัมภาษณ์':
       return {
-        eligible: { text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { text: 'ไม่ไปสัมภาษณ์', tone: 'slate' },
+        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+        result: { kind: 'minus', text: 'ไม่ไปสัมภาษณ์', tone: 'slate' },
         isEligible: true,
         isPassed: false,
       }
     case 'รอประกาศผล':
     case 'ติดสัมภาษณ์':
       return {
-        eligible: { text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-        result: { text: 'รอประกาศผล', tone: 'amber' },
+        eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+        result: { kind: 'clock', text: 'รอประกาศผล', tone: 'amber' },
         isEligible: true,
         isPassed: false,
       }
     case 'ไม่ผ่านการคัดเลือก':
       if (failedAfterInterview) {
         return {
-          eligible: { text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
-          result: { text: 'ไม่ผ่านสัมภาษณ์', tone: 'red' },
+          eligible: { kind: 'check', text: 'มีสิทธิ์สัมภาษณ์', tone: 'green' },
+          result: { kind: 'cross', text: 'ไม่ผ่านสัมภาษณ์', tone: 'red' },
           isEligible: true,
           isPassed: false,
         }
       }
       return {
-        eligible: { text: 'ไม่มีสิทธิ์สัมภาษณ์', tone: 'red' },
-        result: { text: '—', tone: 'faint' },
+        eligible: { kind: 'cross', text: 'ไม่มีสิทธิ์สัมภาษณ์', tone: 'red' },
+        result: { kind: 'none', text: '—', tone: 'faint' },
         isEligible: false,
         isPassed: false,
       }
     case 'ยื่นสมัครแล้ว':
       return {
-        eligible: { text: 'รอประกาศรายชื่อ', tone: 'blue' },
-        result: { text: '—', tone: 'faint' },
+        eligible: { kind: 'dots', text: 'รอประกาศรายชื่อ', tone: 'blue' },
+        result: { kind: 'none', text: '—', tone: 'faint' },
         isEligible: false,
         isPassed: false,
       }
     default:
       return {
-        eligible: { text: 'ยังไม่ยื่น', tone: 'slate' },
-        result: { text: '—', tone: 'faint' },
+        eligible: { kind: 'minus', text: 'ยังไม่ยื่น', tone: 'slate' },
+        result: { kind: 'none', text: '—', tone: 'faint' },
         isEligible: false,
         isPassed: false,
       }
   }
+}
+
+function StatusIconSvg({ kind }: { kind: IconKind }) {
+  if (kind === 'check') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M5.5 14.5L11.2 20.2L22.5 8.5" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (kind === 'cross') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M7.5 7.5L20.5 20.5M20.5 7.5L7.5 20.5" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (kind === 'minus') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M6.5 14H21.5" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (kind === 'clock') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" stroke="currentColor" strokeWidth="2.9" />
+        <path d="M14 9V14.5L17.8 16.8" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (kind === 'dots') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <circle cx="7" cy="14" r="2.6" fill="currentColor" />
+        <circle cx="14" cy="14" r="2.6" fill="currentColor" />
+        <circle cx="21" cy="14" r="2.6" fill="currentColor" />
+      </svg>
+    )
+  }
+  if (kind === 'undo') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M9.5 10.5L5.5 14.5L9.5 18.5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M6 14.5H17C19.8 14.5 22 16.7 22 19.5V20" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  return null
+}
+
+function StatusCellView({ cell }: { cell: StatusCell }) {
+  if (cell.kind === 'none') {
+    return <span className="sum-status-dash">—</span>
+  }
+  return (
+    <div className="sum-status-stack" data-tone={cell.tone}>
+      <div className="sum-status-circle">
+        <StatusIconSvg kind={cell.kind} />
+      </div>
+      <span className="sum-status-label">{cell.text}</span>
+    </div>
+  )
 }
 
 function normalizeDateKey(raw?: string | null): string {
@@ -232,14 +303,10 @@ function renderRowCells(p: any, meta: RowStatus) {
         {extraCurriculum && <div className="sum-project">{extraCurriculum}</div>}
       </td>
       <td className="cell-status">
-        <span className="sum-status-text" data-tone={meta.eligible.tone}>
-          {meta.eligible.text}
-        </span>
+        <StatusCellView cell={meta.eligible} />
       </td>
       <td className="cell-status">
-        <span className="sum-status-text" data-tone={meta.result.tone}>
-          {meta.result.text}
-        </span>
+        <StatusCellView cell={meta.result} />
       </td>
     </>
   )
