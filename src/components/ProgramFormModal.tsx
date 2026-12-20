@@ -3,9 +3,10 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import CreatableSelect from 'react-select/creatable'
 import toast from 'react-hot-toast'
-import { ImagePlus, Plus, Trash2, X } from 'lucide-react'
+import { CornerDownRight, ImagePlus, Plus, Trash2, X } from 'lucide-react'
 import { STATUS_ORDER } from '@/lib/constants'
 import { checkStatusDisabled, resolveAutoStatus } from '@/lib/utils'
+import { parseCriteriaDrafts, stringifyCriteriaDrafts } from '@/lib/insights'
 import { getSuggestions } from '@/app/actions'
 import ThaiDatePicker from './ThaiDatePicker'
 
@@ -19,6 +20,8 @@ interface ProgramFormModalProps {
 const STEPS = ['หลักสูตร', 'กำหนดการ', 'เกณฑ์และเอกสาร']
 const DOC_SUGGESTIONS = ['ปพ.1', 'Portfolio (PDF)', 'สำเนาบัตรประชาชน', 'รูปถ่ายหน้าตรง', 'หนังสือรับรองจากโรงเรียน', 'คลิปแนะนำตัว', 'เรียงความ', 'ผลสอบภาษาอังกฤษ', 'เกียรติบัตร']
 const CRIT_SUGGESTIONS = ['Portfolio', 'GPAX', 'สัมภาษณ์', 'TGAT', 'TPAT3', 'A-Level']
+const SUB_CRIT_SUGGESTIONS = ['TGAT', 'TPAT3', 'A-Level', 'GPAX']
+const roundPct = (n: number) => Math.round(n * 100) / 100
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2)
 
 const parseDateStr = (str: string | null | undefined) => {
@@ -30,17 +33,14 @@ const formatDateObj = (d: Date | null) => {
   if (!d) return null
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const parseCriteriaToItems = (text: string) => {
-  if (!text) return []
-  return text.split(',').map(s => s.trim()).filter(Boolean).map(part => {
-    const m = part.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*%$/)
-    return m ? { id: uid(), label: m[1].trim(), pct: m[2] } : { id: uid(), label: part, pct: '' }
-  })
-}
-const stringifyCriteriaItems = (items: any[]) => items
-  .filter(it => it?.label?.trim())
-  .map(it => { const p = String(it.pct ?? '').trim(); return p ? `${it.label.trim()} ${p}%` : it.label.trim() })
-  .join(', ')
+const parseCriteriaToItems = (text: string) =>
+  parseCriteriaDrafts(text).map(d => ({
+    id: uid(),
+    label: d.label,
+    pct: d.pct,
+    children: d.children.map(c => ({ id: uid(), label: c.label, pct: c.pct })),
+  }))
+const stringifyCriteriaItems = (items: any[]) => stringifyCriteriaDrafts(items)
 
 // ย่อรูปโลโก้ให้ไม่เกิน 256px ก่อนเก็บ เพื่อไม่ให้ฐานข้อมูลบวม
 function shrinkImage(file: File): Promise<string> {
@@ -160,7 +160,30 @@ export default function ProgramFormModal({ editingProgram, duplicatingProgram, o
   }
   const removeFrom = (key: string, i: number) => update({ [key]: formData[key].filter((_: any, idx: number) => idx !== i) })
 
-  const critSum = formData.criteriaItems.reduce((s: number, it: any) => s + (parseFloat(it.pct) || 0), 0)
+  const addCriteriaChild = (parentIdx: number, label = '') => {
+    const list = [...formData.criteriaItems]
+    const parent = list[parentIdx]
+    const children = [...(parent.children || []), { id: uid(), label, pct: '' }]
+    list[parentIdx] = { ...parent, children }
+    update({ criteriaItems: list })
+  }
+  const updateCriteriaChild = (parentIdx: number, childIdx: number, patch: any) => {
+    const list = [...formData.criteriaItems]
+    const parent = list[parentIdx]
+    const children = [...(parent.children || [])]
+    children[childIdx] = { ...children[childIdx], ...patch }
+    list[parentIdx] = { ...parent, children }
+    update({ criteriaItems: list })
+  }
+  const removeCriteriaChild = (parentIdx: number, childIdx: number) => {
+    const list = [...formData.criteriaItems]
+    const parent = list[parentIdx]
+    const children = (parent.children || []).filter((_: any, idx: number) => idx !== childIdx)
+    list[parentIdx] = { ...parent, children }
+    update({ criteriaItems: list })
+  }
+
+  const critSum = roundPct(formData.criteriaItems.reduce((s: number, it: any) => s + (parseFloat(it.pct) || 0), 0))
 
   const goStep = (s: number) => {
     if (s > 1 && !step1Valid) { toast.error('กรอกมหาวิทยาลัยและคณะก่อน'); setStep(1); return }
@@ -347,22 +370,63 @@ export default function ProgramFormModal({ editingProgram, duplicatingProgram, o
                   {formData.criteriaItems.length > 0 && <span className="sum-meter" data-ok={critSum === 100}>รวม {critSum}%</span>}
                 </div>
                 <div className="rows">
-                  {formData.criteriaItems.map((it: any, i: number) => (
-                    <div key={it.id || i} className="row-edit">
-                      <input className="input" value={it.label} onChange={e => updateList('criteriaItems', i, { label: e.target.value })} placeholder="เช่น Portfolio" aria-label="ชื่อเกณฑ์" />
-                      <div className="input-affix" style={{ width: 110, flexShrink: 0 }}>
-                        <input className="input" type="number" inputMode="decimal" value={it.pct} onChange={e => updateList('criteriaItems', i, { pct: e.target.value })} placeholder="0" aria-label="ร้อยละ" style={{ height: 38 }} />
-                        <span>%</span>
+                  {formData.criteriaItems.map((it: any, i: number) => {
+                    const children = it.children || []
+                    const subSum = roundPct(children.reduce((s: number, c: any) => s + (parseFloat(c.pct) || 0), 0))
+                    const parentPct = parseFloat(it.pct) || 0
+                    return (
+                      <div key={it.id || i} className="crit-edit-group">
+                        <div className="row-edit">
+                          <input className="input" value={it.label} onChange={e => updateList('criteriaItems', i, { label: e.target.value })} placeholder="เช่น Portfolio หรือ ผลคะแนน" aria-label="ชื่อเกณฑ์" />
+                          <div className="input-affix" style={{ width: 104, flexShrink: 0 }}>
+                            <input className="input" type="number" inputMode="decimal" value={it.pct} onChange={e => updateList('criteriaItems', i, { pct: e.target.value })} placeholder="0" aria-label="ร้อยละ" style={{ height: 38 }} />
+                            <span>%</span>
+                          </div>
+                          <button type="button" className="row-sub" onClick={() => addCriteriaChild(i)} title="เพิ่มสัดส่วนย่อย" aria-label="เพิ่มสัดส่วนย่อย">
+                            <CornerDownRight size={15} />
+                          </button>
+                          <button type="button" className="row-del" onClick={() => removeFrom('criteriaItems', i)} aria-label="ลบเกณฑ์"><Trash2 size={15} /></button>
+                        </div>
+                        {children.length > 0 && (
+                          <div className="crit-sub-box">
+                            <div className="crit-sub-head">
+                              <span>สัดส่วนย่อย{it.label?.trim() ? `ของ ${it.label.trim()}` : ''}</span>
+                              <span className="sum-meter" data-ok={subSum === 100}>รวม {subSum}%</span>
+                            </div>
+                            <div className="rows">
+                              {children.map((c: any, j: number) => {
+                                const childPct = parseFloat(c.pct) || 0
+                                const eff = parentPct > 0 && childPct > 0 && subSum === 100 ? roundPct((parentPct * childPct) / 100) : null
+                                return (
+                                  <div key={c.id || j} className="row-edit is-sub">
+                                    <input className="input" value={c.label} onChange={e => updateCriteriaChild(i, j, { label: e.target.value })} placeholder="เช่น TGAT" aria-label="ชื่อเกณฑ์ย่อย" />
+                                    <div className="input-affix" style={{ width: 96, flexShrink: 0 }}>
+                                      <input className="input" type="number" inputMode="decimal" value={c.pct} onChange={e => updateCriteriaChild(i, j, { pct: e.target.value })} placeholder="0" aria-label="ร้อยละย่อย" style={{ height: 34 }} />
+                                      <span>%</span>
+                                    </div>
+                                    {eff !== null && <span className="crit-sub-eff" title="สัดส่วนจริงเมื่อเทียบกับคะแนนรวม">= {eff}%</span>}
+                                    <button type="button" className="row-del is-sub" onClick={() => removeCriteriaChild(i, j)} aria-label="ลบเกณฑ์ย่อย"><Trash2 size={14} /></button>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                            <div className="suggest is-sub">
+                              {SUB_CRIT_SUGGESTIONS.filter(s => !children.some((c: any) => c.label === s)).map(s => (
+                                <button key={s} type="button" onClick={() => addCriteriaChild(i, s)}>+ {s}</button>
+                              ))}
+                              <button type="button" onClick={() => addCriteriaChild(i)}>+ เพิ่มย่อย</button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <button type="button" className="row-del" onClick={() => removeFrom('criteriaItems', i)} aria-label="ลบเกณฑ์"><Trash2 size={15} /></button>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
                 <div className="suggest">
                   {CRIT_SUGGESTIONS.filter(s => !formData.criteriaItems.some((c: any) => c.label === s)).map(s => (
-                    <button key={s} type="button" onClick={() => update({ criteriaItems: [...formData.criteriaItems, { id: uid(), label: s, pct: '' }] })}>+ {s}</button>
+                    <button key={s} type="button" onClick={() => update({ criteriaItems: [...formData.criteriaItems, { id: uid(), label: s, pct: '', children: [] }] })}>+ {s}</button>
                   ))}
-                  <button type="button" onClick={() => update({ criteriaItems: [...formData.criteriaItems, { id: uid(), label: '', pct: '' }] })}>+ อื่น ๆ</button>
+                  <button type="button" onClick={() => update({ criteriaItems: [...formData.criteriaItems, { id: uid(), label: '', pct: '', children: [] }] })}>+ อื่น ๆ</button>
                 </div>
               </div>
 

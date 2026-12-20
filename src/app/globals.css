@@ -468,10 +468,23 @@ button.status-pill:hover { border-color: currentColor; }
 .crit { display: flex; flex-direction: column; gap: 8px; }
 .crit-stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--surface-3); }
 .crit-stack > div { height: 100%; }
-.crit-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
-.crit-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.crit-legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.crit-seg-group { display: flex; gap: 1px; height: 100%; }
+.crit-seg-group > div { height: 100%; }
+.crit-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; align-items: flex-start; }
+.crit-legend .crit-item { display: inline-flex; align-items: center; gap: 6px; }
+.crit-legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
 .crit-legend b { font-variant-numeric: tabular-nums; }
+.crit-group { display: flex; flex-direction: column; gap: 4px; flex-basis: 100%; }
+.crit-sub-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 12px;
+  margin-left: 4px; padding: 3px 0 3px 10px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 12px; color: var(--text-muted);
+}
+.crit-sub-item { display: inline-flex; align-items: center; gap: 5px; }
+.crit-sub-item i { width: 7px; height: 7px; border-radius: 2px; }
+.crit-sub-item b { color: var(--text); font-weight: 600; }
+.crit-eff { color: var(--text-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* completed group */
 .group-toggle {
@@ -592,8 +605,21 @@ select.input { appearance: none; padding-right: 32px;
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row-edit { display: flex; gap: 8px; align-items: center; }
 .row-edit .input { height: 38px; }
-.row-del { width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-faint); display: grid; place-items: center; }
+.row-sub, .row-del { width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-faint); display: grid; place-items: center; }
+.row-sub:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .row-del:hover { color: var(--danger); border-color: var(--danger); }
+.crit-edit-group { display: flex; flex-direction: column; gap: 6px; }
+.crit-sub-box {
+  margin-left: 14px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  background: var(--surface-2); display: flex; flex-direction: column; gap: 8px;
+}
+.crit-sub-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.row-edit.is-sub .input { height: 34px; font-size: 13px; background: var(--surface); }
+.row-del.is-sub { width: 34px; height: 34px; border-radius: 9px; }
+.crit-sub-eff { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.suggest.is-sub { margin-top: 2px; }
+.suggest.is-sub button { height: 25px; padding: 0 9px; font-size: 11.5px; background: var(--surface); }
 .add-row {
   display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; border: 1px dashed var(--border-strong); background: none;
   border-radius: 10px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--text-muted);

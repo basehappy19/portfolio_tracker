@@ -155,14 +155,126 @@ export function buildInterviewAlerts(programs: any[]) {
 }
 
 /* ---------------- criteria parsing ---------------- */
-export function parseCriteria(text: string): { label: string; pct: number }[] {
+export type CriteriaNode = {
+  label: string
+  pct: number
+  children?: CriteriaNode[]
+}
+
+export type CriteriaDraft = {
+  label: string
+  pct: string
+  children: { label: string; pct: string }[]
+}
+
+function splitTopLevelCriteria(text: string): string[] {
+  const parts: string[] = []
+  let cur = ''
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch === '(') { depth++; cur += ch }
+    else if (ch === ')') { depth = Math.max(0, depth - 1); cur += ch }
+    else if ((ch === ',' || ch === ';') && depth === 0) {
+      const t = cur.trim()
+      if (t) parts.push(t)
+      cur = ''
+    } else {
+      cur += ch
+    }
+  }
+  const last = cur.trim()
+  if (last) parts.push(last)
+  return parts
+}
+
+function extractTrailingParens(str: string): { prefix: string; inner: string } | null {
+  const s = str.trim()
+  if (!s.endsWith(')')) return null
+  let depth = 0
+  for (let i = s.length - 1; i >= 0; i--) {
+    if (s[i] === ')') depth++
+    else if (s[i] === '(') {
+      depth--
+      if (depth === 0) {
+        return { prefix: s.slice(0, i).trim(), inner: s.slice(i + 1, -1).trim() }
+      }
+    }
+  }
+  return null
+}
+
+function parseSubCriteriaDrafts(inner: string): { label: string; pct: string }[] | null {
+  const parts = splitTopLevelCriteria(inner)
+  if (!parts.length) return null
+  const out: { label: string; pct: string }[] = []
+  for (const p of parts) {
+    const m = p.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*%$/)
+    if (!m || !m[1].trim()) return null
+    out.push({ label: m[1].trim(), pct: m[2] })
+  }
+  return out
+}
+
+export function parseCriteriaDrafts(text: string): CriteriaDraft[] {
   if (!text) return []
-  const re = /([^,;%]+?)\s*(\d{1,3}(?:\.\d+)?)\s*%/g
-  const out: { label: string; pct: number }[] = []
-  let m: RegExpExecArray | null
-  while ((m = re.exec(text)) !== null) {
-    const label = m[1].replace(/^[,;\s]+|[,;\s]+$/g, '').trim()
-    if (label) out.push({ label, pct: parseFloat(m[2]) })
+  return splitTopLevelCriteria(text).map(part => {
+    const mPct = part.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*%$/)
+    if (mPct) {
+      const body = mPct[1].trim()
+      const pct = mPct[2]
+      const parens = extractTrailingParens(body)
+      if (parens && parens.prefix) {
+        const subs = parseSubCriteriaDrafts(parens.inner)
+        if (subs) return { label: parens.prefix, pct, children: subs }
+      }
+      return { label: body, pct, children: [] }
+    }
+    const parens = extractTrailingParens(part)
+    if (parens && parens.prefix) {
+      const subs = parseSubCriteriaDrafts(parens.inner)
+      if (subs) {
+        const mPrefixPct = parens.prefix.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*%$/)
+        if (mPrefixPct && mPrefixPct[1].trim()) {
+          return { label: mPrefixPct[1].trim(), pct: mPrefixPct[2], children: subs }
+        }
+        return { label: parens.prefix, pct: '', children: subs }
+      }
+    }
+    return { label: part, pct: '', children: [] }
+  })
+}
+
+export function stringifyCriteriaDrafts(
+  items: { label?: string; pct?: string | number; children?: { label?: string; pct?: string | number }[] }[]
+): string {
+  return items
+    .filter(it => it?.label?.trim())
+    .map(it => {
+      const label = it.label!.trim()
+      const p = String(it.pct ?? '').trim()
+      const validChildren = (it.children || [])
+        .filter(c => c?.label?.trim())
+        .map(c => {
+          const cp = String(c.pct ?? '').trim()
+          return cp ? `${c.label!.trim()} ${cp}%` : c.label!.trim()
+        })
+      const withChildren = validChildren.length > 0 ? `${label} (${validChildren.join(', ')})` : label
+      return p ? `${withChildren} ${p}%` : withChildren
+    })
+    .join(', ')
+}
+
+export function parseCriteria(text: string): CriteriaNode[] {
+  if (!text) return []
+  const out: CriteriaNode[] = []
+  for (const d of parseCriteriaDrafts(text)) {
+    const pct = parseFloat(d.pct)
+    if (!d.label || isNaN(pct)) continue
+    const children = d.children
+      .map(c => ({ label: c.label, pct: parseFloat(c.pct) }))
+      .filter(c => c.label && !isNaN(c.pct))
+    out.push(children.length > 0 ? { label: d.label, pct, children } : { label: d.label, pct })
   }
   return out.sort((a, b) => b.pct - a.pct)
 }

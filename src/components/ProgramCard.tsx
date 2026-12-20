@@ -10,19 +10,78 @@ import UniversityLogo from './UniversityLogo'
 import Popover from './Popover'
 
 const CRIT_COLORS = ['var(--accent)', 'var(--ev-interview)', 'var(--ev-open)', 'var(--ev-result)', 'var(--ev-close)', 'var(--ev-confirm)', 'var(--text-muted)', 'var(--warn)']
+const SUB_MIX = [100, 70, 48, 34, 24]
+const subColor = (base: string, idx: number) => {
+  const mix = SUB_MIX[idx % SUB_MIX.length]
+  return mix === 100 ? base : `color-mix(in srgb, ${base} ${mix}%, var(--surface))`
+}
+const fmtPct = (n: number) => Number(n.toFixed(1)).toString()
 
 export function CriteriaBars({ criteria }: { criteria: string }) {
   const items = parseCriteria(criteria)
   if (!items.length) return <div style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>{criteria || 'ยังไม่ได้กรอก'}</div>
+  const total = items.reduce((s, it) => s + it.pct, 0)
+  const scale = total > 100 ? 100 / total : 1
+  const ariaLabel = items.map(i =>
+    i.children?.length
+      ? `${i.label} ${i.pct}% (${i.children.map(c => `${c.label} ${c.pct}%`).join(', ')})`
+      : `${i.label} ${i.pct}%`
+  ).join(', ')
+
   return (
     <div className="crit">
-      <div className="crit-stack" role="img" aria-label={items.map(i => `${i.label} ${i.pct}%`).join(', ')}>
-        {items.map((it, i) => <div key={i} style={{ width: `${it.pct}%`, background: CRIT_COLORS[i % CRIT_COLORS.length] }} />)}
+      <div className="crit-stack" role="img" aria-label={ariaLabel}>
+        {items.map((it, i) => {
+          const color = CRIT_COLORS[i % CRIT_COLORS.length]
+          const w = `${it.pct * scale}%`
+          if (it.children?.length) {
+            const cSum = it.children.reduce((s, c) => s + c.pct, 0)
+            const cDenom = cSum > 0 ? cSum : 100
+            return (
+              <div key={i} className="crit-seg-group" style={{ width: w }} title={`${it.label} ${it.pct}%`}>
+                {it.children.map((c, j) => {
+                  const eff = Math.abs(cSum - 100) < 0.01 ? ` (${fmtPct((it.pct * c.pct) / 100)}% ของทั้งหมด)` : ''
+                  return (
+                    <div
+                      key={j}
+                      style={{ width: `${(c.pct / cDenom) * 100}%`, background: subColor(color, j) }}
+                      title={`${it.label} › ${c.label} ${c.pct}%${eff}`}
+                    />
+                  )
+                })}
+              </div>
+            )
+          }
+          return <div key={i} style={{ width: w, background: color }} title={`${it.label} ${it.pct}%`} />
+        })}
       </div>
       <div className="crit-legend">
-        {items.map((it, i) => (
-          <span key={i}><i style={{ background: CRIT_COLORS[i % CRIT_COLORS.length] }} />{it.label} <b>{it.pct}%</b></span>
-        ))}
+        {items.map((it, i) => {
+          const color = CRIT_COLORS[i % CRIT_COLORS.length]
+          if (it.children?.length) {
+            const cSum = it.children.reduce((s, c) => s + c.pct, 0)
+            const showEff = Math.abs(cSum - 100) < 0.01
+            return (
+              <div key={i} className="crit-group">
+                <span className="crit-item"><i style={{ background: color }} />{it.label} <b>{fmtPct(it.pct)}%</b></span>
+                <div className="crit-sub-legend" style={{ borderLeftColor: color }}>
+                  {it.children.map((c, j) => (
+                    <span key={j} className="crit-sub-item">
+                      <i style={{ background: subColor(color, j) }} />
+                      {c.label} <b>{fmtPct(c.pct)}%</b>
+                      {showEff && <small className="crit-eff">= {fmtPct((it.pct * c.pct) / 100)}%</small>}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )
+          }
+          return (
+            <span key={i} className="crit-item">
+              <i style={{ background: color }} />{it.label} <b>{fmtPct(it.pct)}%</b>
+            </span>
+          )
+        })}
       </div>
     </div>
   )
